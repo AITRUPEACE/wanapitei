@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+test.html
+.env
+.env.*
+*.log
+*.local.*
+__pycache__/
+.venv/
+playwright-report/
+test-results/
+# Personal location details, trip photos and private story notes stay local.
+private/
+references/
+captures/
