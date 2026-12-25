@@ -26,7 +26,6 @@ export function riverView(scene:T.Scene,w:World){
   if(!active)return null
   air.visible=wide
   land.overhead.visible=wide
-  land.distant.visible=wide||w.ps.some(p=>p.z>7||p.x< -9.9||p.f&&p.z>2.3)
   water.uni.clock.value=t
   water.uni.dusk.value=w.dusk
   water.uni.mist.value=w.camp?.phase==='morning'?1:0

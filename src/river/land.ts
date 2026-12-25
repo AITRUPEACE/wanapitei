@@ -272,6 +272,30 @@ function acrossTheRiver(b:Batch,canopy:Batch){
  }
 }
 
+// The whole river fits in memory, but the co-op camera usually only sees
+// the clearing. Bucket complete faces once, then let Three cull each tile
+// against the active camera, including on a zoomed-out cast or a crossing.
+function tiles(batches:Batch[],material:T.Material,cast:boolean,size:number){
+ const group=new T.Group(),parts=new Map<number,Batch>()
+ for(const batch of batches){
+  const {pos,cols}=batch
+  for(let i=0;i<pos.length;i+=9){
+   const x=Math.floor((pos[i]+pos[i+3]+pos[i+6])/(3*size))
+   const z=Math.floor((pos[i+2]+pos[i+5]+pos[i+8])/(3*size))
+   const id=x*256+z
+   let part=parts.get(id)
+   if(!part){part=new Batch();parts.set(id,part)}
+   for(let k=i;k<i+9;k++){
+    part.pos.push(pos[k])
+    part.cols.push(cols[k])
+   }
+  }
+  batch.pos=[];batch.cols=[]
+ }
+ for(const part of parts.values())group.add(part.mesh(material,cast))
+ return group
+}
+
 export function riverLand(){
  const group=new T.Group(),terrain=new Batch(),rockwork=new Batch(),leafy=new Batch(),branches=new Batch(),tufts=new Batch()
  const coarse=occluders.clone()
@@ -286,11 +310,10 @@ export function riverLand(){
  })
  bankDetail(rockwork,tufts,branches)
  nearWoods(rockwork,leafy,branches)
- const overhead=branches.mesh(coarse),distant=new T.Group()
- group.add(terrain.mesh(solid,false),rockwork.mesh(coarse),leafy.mesh(coarse),overhead,tufts.mesh(coarse,false))
+ const overhead=branches.mesh(coarse)
+ group.add(tiles([terrain],solid,false,10),tiles([rockwork,leafy],coarse,true,8),overhead)
  const far=new Batch(),woods=new Batch()
  acrossTheRiver(far,woods)
- distant.add(far.mesh(coarse,false),woods.mesh(coarse,false))
- group.add(distant)
- return {group,overhead,distant}
+ group.add(tiles([tufts,far,woods],coarse,false,11))
+ return {group,overhead}
 }

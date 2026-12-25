@@ -127,3 +127,33 @@ test('the crossing guides both sticks in both directions and respects the shared
  walk(415,-1,-1)
  for(const p of w.ps)assert.ok(p.z<first[1]-.5)
 })
+
+test('both campers can walk from spawn to separate tips and land a fish at the same time',()=>{
+ const w=evening()
+ // Use full stick vectors in screen coordinates. No teleports or prop removal.
+ const tips=[[1.1,5.45],[3,4.68]]
+ for(let tick=0;tick<175;tick++)w.step(w.ps.map((p,i)=>{
+  const dx=tips[i][0]-p.x,dz=tips[i][1]-p.z
+  const r=Math.max(.35,Math.hypot(dx,dz))
+  return {...empty(),x:(dx*CY-dz*SY)/r,z:(dx*SY+dz*CY)/r}
+ }))
+ for(const [i,p] of w.ps.entries()){
+  assert.ok(Math.hypot(tips[i][0]-p.x,tips[i][1]-p.z)<.06)
+  assert.equal(w.interaction(p).kind,'water')
+ }
+ for(let tick=0;tick<390;tick++)w.step(w.ps.map((_,i)=>({...empty(),pressed:tick===0,act:tick<(i?75:48)})))
+ for(const p of w.ps){
+  assert.equal(p.f.phase,'bite')
+  assert.ok(p.f.bearing<p.f.launchAngle,'drift should go downstream')
+ }
+ for(let tick=0;tick<2400;tick++){
+  w.step(w.ps.map(p=>({...empty(),pressed:tick===0,act:true,x:-p.f.side})))
+  for(const p of w.ps){
+   if(p.f.phase==='land')continue
+   const {bearing:a,distance:d}=p.f
+   assert.ok(clearWater(p.x+d*Math.sin(a),p.z+d*Math.cos(a),0,true))
+  }
+  if(w.ps.every(p=>p.f.phase==='land'))break
+ }
+ assert.deepEqual(w.ps.map(p=>p.caught),[1,1])
+})

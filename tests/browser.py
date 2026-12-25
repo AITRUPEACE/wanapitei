@@ -124,8 +124,18 @@ def drive():
         # These are views of the playable world. A bite should still be waiting after all five.
         before_look=step('pad(1);pad(0,8)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]')
         assert page.locator('#sight').text_content() == 'At the firepit'
+        # Our simulation advances without a real animation frame. Wait for each scenic
+        # render to reach the compositor so a later reload never races queued GPU work.
+        def presented_view():
+            frame = page.screenshot(type='jpeg', quality=74)
+            assert len(frame) > 15000, "Empty river view"
+            return frame
+        views = [presented_view()]
         for label in ['The granite point','Across the rapids','Into the lake','Camp from above','At the firepit']:
             assert step('pad(0);pad(1);draw();pad(1,15)', 'document.querySelector("#sight").textContent') == label
+            if label != 'At the firepit':
+                views.append(presented_view())
+        assert len(set(views)) == 5
         assert step('pad(1)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]') == before_look
         assert step('pad(0,1)', 'document.querySelector("#sights").hidden && w.ps[0].f.phase==="bite"')
         step('pad(0)')
