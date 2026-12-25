@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process'
 import * as T from 'three'
 import {createCat} from '../src/cat/index.ts'
 import {companion} from '../src/companion.ts'
-import {haunts,hideout,nooks,offLane,path,room} from '../src/cat/places.ts'
+import {haunts,hideout,nooks,offLane,path,room,stepAside} from '../src/cat/places.ts'
 import {arrivals,bankHeight,chairs,crossing,FIRE,obstacles,riverEdge,safeSpots,trees} from '../src/river/layout.ts'
 import {CY,empty,newCast,SY,valid,World} from '../src/sim.ts'
 
@@ -193,6 +193,16 @@ test('Supper means begging, one look at the stars and a nap beside a chair', () 
   assert.ok(apart(s.cat.position,bed)<.01)
 })
 
+test('It finds a bed it can reach when two people stand side by side at the fire', () => {
+  const s = stage()
+  s.run(30)
+  s.run(14,{fireLit:true,campers:[at(-1.7,-.5,null,1),at(-.7,-.5)]})
+  let naps = 0
+  s.run(45,{supper:true},() => { if (s.asleep && s.hips<.1) naps++ })
+  assert.ok(naps>15*60,`slept ${(naps/60).toFixed(1)} s`)
+  assert.ok(nooks.some(n => apart(n,s.cat.position)<.25))
+})
+
 test('Continue after supper finds it in bed. It lifts its head, and that is all', () => {
   const s = stage({fireLit:true,supper:true,campers:safeSpots.hearth.map(([x,z]) => at(x,z,null,1))}), bed = s.cat.position.clone()
   assert.ok(nooks.some(n => apart(n,bed)<.01))
@@ -355,6 +365,20 @@ test('It gets out from underfoot', () => {
   assert.ok(near.length>15,`${near.length} walks`)
   // People can go anywhere they like, so a rare close shave is fine.
   assert.ok(near[Math.floor(near.length/10)]>.45 && near[near.length>>1]>.75,near.map(d => d.toFixed(2)).join(' '))
+})
+
+test('It steps aside without crossing in front of anyone', () => {
+  let walks = 0
+  for (const spot of [at(-1,-.6),at(1.2,.2),at(1.4,1.4),at(-4,-.7),at(-9.3,1)]) for (let k=0;k<8;k++) for (const side of [-.4,-.12,.12,.4]) {
+    // Someone two metres away walks at the spot. The cat is a little to one side of it.
+    const dx = Math.sin(k*Math.PI/4), dz = Math.cos(k*Math.PI/4), who = at(spot.x-dx*2,spot.z-dz*2)
+    const from = at(spot.x+dz*side,spot.z-dx*side)
+    if (!valid(who.x,who.z,true) || room(from.x,from.z)<.3) continue
+    const to = stepAside(from,[who,at(10,-2.5)],who,{x:dx*3.22,z:dz*3.22})
+    walks++
+    assert.ok((dz*(to.x-who.x)-dx*(to.z-who.z))*side>0,`${JSON.stringify(from)} went to ${JSON.stringify(to)}`)
+  }
+  assert.ok(walks>80,`${walks} walks`)
 })
 
 test('Two restless campers never push it into anything, and their trip is the same without it', () => {

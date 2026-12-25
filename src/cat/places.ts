@@ -131,7 +131,7 @@ function clear(a:Spot, b:Spot, people:readonly Spot[]){
   return true
 }
 
-// A* over the dry ground with a small heap. It prefers open grass and squeezes past people only if there is no other way.
+// A* over the dry ground with a small heap. It prefers open grass and gives people a wide berth.
 const cost = new Float64Array(grid.length), back = new Int32Array(grid.length), shut = new Uint8Array(grid.length)
 const ranks:number[] = [], cells:number[] = []
 function push(i:number, rank:number){
@@ -167,7 +167,7 @@ export function path(from:Spot, to:Spot, people:readonly Spot[]):Spot[]{
       if(!dx&&!dy||u<0||v<0||u>=cols||v>=rows||grid[j]<tight||shut[j])continue
       const p = nodes[j]
       let toll = 1+Math.max(0,.45-grid[j])*2.5+steep[j]
-      for(const q of people){const d = apart(p,q);toll += Math.max(0,1.15-d)*14+(d<.55?60:0)}
+      for(const q of people)toll += Math.max(0,1.15-apart(p,q))*14
       const c = cost[i]+Math.hypot(dx,dy)*cell*toll
       if(c<cost[j]){cost[j] = c; back[j] = i; push(j,c+apart(p,end))}
     }
