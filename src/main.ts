@@ -1,3 +1,4 @@
+import {campNotice,campPrompt,storyHUD,toggleJournal} from './tripHUD.ts'
 import {createShow} from './places/show.ts'
 import {Devices,deviceKeys} from './input.ts'
 import {World,species,canNet,waterHere,actionHere,clamp} from './sim.ts'
@@ -24,13 +25,16 @@ const clock=fixedLoop(()=>{world.step(devices.edges);devices.consume();ticks++})
 function menuUI(){
  if(show?.active)return
  $('panel').hidden=mode==='play';$('menu').hidden=guide;$('help').hidden=!guide
- $('hud').hidden=mode!=='play';$('pauseGame').hidden=mode!=='play'
+ $('story').hidden=mode!=='play'||!world.shot
+ $('hud').hidden=mode!=='play'||!!world.shot;$('pauseGame').hidden=mode!=='play'
  txt('title',mode==='title'?'Wanapitei':'Paused')
- txt('subtitle',mode==='title'?'A fishing trip for two  ·  v0.2.1':'Take your time')
+ txt('subtitle',mode==='title'?'One night on the river  ·  v0.3':'Take your time')
  txt('resolution',['Pixel','Classic','Sharp'][quality])
  const padCount=devices.slots.filter(k=>k!==null).length
- txt('places','▶   Our places  ·  26 sec   '+(padCount?'  View':'  T'))
- html('start',(mode==='title'?'Head to camp':'Resume')+' <span>'+(padCount===2?'A':padCount===1?'Menu':'Enter')+'</span>')
+ html('places','Our places <span>'+(padCount?'View':'T')+'</span>')
+ $('free').hidden=mode!=='title'
+ html('free','Free fishing <span>'+(padCount?'RB':'Q')+'</span>')
+ html('start',(mode==='title'?'Our trip':'Resume')+' <span>'+(padCount===2?'A':padCount===1?'Menu':'Enter')+'</span>')
  html('guide','Controls <span>'+(padCount?'X':'H')+'</span>')
  $('swap').hidden=padCount===0
  txt('swap',padCount===1?'Move controller to '+names[devices.slots.indexOf(null)]+' · Y':'Swap controllers · Y')
@@ -46,9 +50,12 @@ function menuUI(){
  }
  txt('devices',info.join('    /    ')||'Press A on each Xbox controller to join. Keyboard always works.')
 }
-function change(next:typeof mode){
+function change(next:typeof mode,free=false){
  if(!boot)return
- if(mode==='title'&&next==='play')snap=true
+ if(mode==='title'&&next==='play'){
+  snap=true
+  if(!free)world.startTrip()
+ }
  if(next==='pause')world.pause()
  mode=next;guide=false;devices.clear();clock(0,true)
  if(mode==='play'){lost='';devices.armPlay();startSound()}
@@ -64,6 +71,12 @@ function detail(){quality=(quality+1)%3;resize(quality);menuUI()}
 function pause(){if(mode==='play'){change('pause')}else if(guide)controls();else if(mode==='pause')change('play')}
 $('guide').onclick=$('close').onclick=controls
 $('start').onclick=()=>change('play')
+$('free').onclick=()=>change('play',true)
+$('journal').onclick=toggleJournal
+function forward(){
+ if(mode==='play'&&world.shot)devices.tapped.add('KeyX')
+}
+$('forward').onclick=forward
 $('swap').onclick=swap
 $('pauseGame').onclick=pause
 $('sound').onclick=audioToggle
@@ -73,7 +86,7 @@ $('resetPads').onclick=()=>{devices.reset();lost='';guide=false;menuUI()}
 for(const i of [0,1]){
  $('seats').insertAdjacentHTML('beforeend','<div class="seat p'+i+'" id="seat'+i+'"><div class="stick"><svg><use href="#controller"/></svg><span class="nub" id="nub'+i+'"></span></div><div><b>'+names[i]+'</b><small id="device'+i+'"></small></div></div>')
  $('tags').insertAdjacentHTML('beforeend','<div class="tag p'+i+'" id="tag'+i+'">'+names[i]+'</div><div class="bite" hidden id="bite'+i+'"></div>')
- $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="action" id="act'+i+'"></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
+ $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="action" id="act'+i+'"></div><div id="work'+i+'" class="work" hidden><i></i></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
 }
 const gameKeys=new Set(deviceKeys.flat())
 addEventListener('keydown',e=>{
@@ -86,13 +99,16 @@ addEventListener('keydown',e=>{
   return
  }
  if(k==='KeyT'&&boot&&mode!=='play'&&!guide&&!e.repeat){startSound();show.open();return}
- if(!gameKeys.has(k)&&!['Enter','Space','Escape','KeyM','KeyV','KeyH','KeyU','F2','KeyP','Digit1','Digit2','Digit3'].includes(k))return
+ if(!gameKeys.has(k)&&!['Enter','Space','Escape','KeyQ','KeyL','KeyM','KeyV','KeyH','KeyU','F2','KeyP','Digit1','Digit2','Digit3'].includes(k))return
  if((k==='Space'||k==='Enter')&&document.activeElement instanceof HTMLButtonElement&&document.activeElement.matches(':focus-visible'))return
  e.preventDefault()
  if(e.repeat||!boot)return
  if(k!=='KeyM')startSound()
  if(k==='KeyM')audioToggle()
  else if(k==='KeyV')fullscreen()
+ else if(k==='KeyQ'&&mode==='title'&&!guide)change('play',true)
+ else if(k==='KeyL'&&mode==='play'&&world.camp&&!world.shot)toggleJournal()
+ else if((k==='Space'||k==='Enter')&&mode==='play'&&world.shot)forward()
  else if(k==='KeyH')controls()
  else if(k==='KeyP'||k==='Escape')pause()
  else if(k==='F2'){$('stats').hidden=!(statsOn=!statsOn)}
@@ -121,7 +137,7 @@ addEventListener('gamepaddisconnected',e=>dropped(devices.disconnect(e.gamepad.i
 function poll(){
  let gamepads:ReturnType<Navigator['getGamepads']>=[]
  try{gamepads=navigator.getGamepads()}catch{devices.apiError=true}
- const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip}=devices.scan(gamepads)
+ const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip,free}=devices.scan(gamepads)
  if(i>=0){dropped(i);return}
  if(joined)lost=''
  if(show?.active){
@@ -136,13 +152,17 @@ function poll(){
   if(menu||back||help)controls()
  }else if(mode==='play'){
   if(menu)pause()
+  else if(flip&&world.camp&&!world.shot)toggleJournal()
  }else if(help){controls()}else{
   if(flip)swap()
-  if(menu||ok&&devices.slots.every(k=>k!==null))change('play')
+  if(free&&mode==='title')change('play',true)
+  else if(menu||ok&&devices.slots.every(k=>k!==null))change('play')
  }
  if(mode!=='play')menuUI()
 }
 function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>){
+ const anyPad=devices.slots.some(slot=>slot!==null)
+ if(storyHUD(world,anyPad))return
  const ps=world.ps
  const joined=Math.abs(data.heads[0].x-data.heads[1].x)<innerWidth*.058&&Math.abs(data.heads[0].y-data.heads[1].y)<innerHeight*.049
  for(let i=0;i<2;i++){
@@ -184,6 +204,9 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
   const card=$('card'+i)
   card.classList.toggle('pad',pad);card.classList.toggle('active',atRod||reel)
   meter.hidden=!atRod&&!reel;fight.hidden=!reel;detail.hidden=!reel
+  const work=$('work'+i)
+  work.hidden=!p.work
+  if(p.work)(work.firstElementChild as HTMLElement).style.width=(100*p.work.ticks/p.work.total)+'%'
   let action=''
   if(f){
    if(atRod){
@@ -207,6 +230,9 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
     fill.style.width=f.tension*100+'%'
     line.style.width=f.stamina*100+'%'
    }else action=species[p.which]+' · '+p.cm+' cm '+use+' Keep '+back+' Release'
+  }else if(world.camp&&!p.help){
+   action=campPrompt(world,p,use,back,names[1-i])
+   if(canNet(p,q)&&!world.invited)action+=' · '+net+' Net'
   }else if(p.ttl>0)action=p.toast
   else if(canNet(p,q))action=p.help?'Net ready!':net+' Hold net'+(waterHere(p)?' '+use+' Fish':'')
   else if(actionHere(p)==='fire')action=use+' Cook a fish'
@@ -214,14 +240,14 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
   else action=p.limited?'Wait for '+names[1-i]:'Walk to the dock or bank'
   html('act'+i,action)
  }
- txt('notice',world.meal>0?'Supper for two!':ps.some(p=>p.limited)?'Stay within sight of each other':'')
+ txt('notice',campNotice(world,anyPad))
 }
 async function launch(){
  const canvas=$('game') as HTMLCanvasElement
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();$('load').hidden=false;txt('status','Graphics paused. Waiting for Chrome to restore the scene.')})
  canvas.addEventListener('webglcontextrestored',()=>{$('load').hidden=true;snap=true})
  const view=await makeView(canvas,world)
- show=createShow(view.renderer,()=>{devices.clear();snap=true;clock(0,true);$('stats').hidden=!statsOn;menuUI()})
+ show=createShow(view.renderer,()=>{devices.clear();snap=true;clock(0,true);$('stats').hidden=!statsOn;menuUI()},view.riverSet)
  $('places').onclick=()=>{startSound();show.open()}
  resize=view.resize
  addEventListener('resize',()=>{resize();snap=true})
@@ -231,7 +257,9 @@ async function launch(){
   poll()
   if(show.active){show.draw(dt);requestAnimationFrame(loop);return}
   const playing=mode==='play'
+  const lastShot=world.shot
   const {alpha}=clock(t,!playing)
+  if(lastShot!==world.shot)snap=true
   if(mode!=='pause')ambient+=dt
   const out=view.draw(dt,ambient,playing?alpha:1,mode==='title',snap)
   snap=false

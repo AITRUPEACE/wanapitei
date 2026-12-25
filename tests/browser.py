@@ -42,7 +42,8 @@ def drive():
         assert page.locator("#tip").text_content().startswith("Both sticks checked")
         assert step("pad(0,2);pad(2)", "wan.guide")
         assert not step("pad(0,1)", "wan.guide")
-        assert step("pad(0);pad(2,0)", "wan.mode") == "play"
+        assert step("pad(0);pad(2,5)", "wan.mode") == "play"
+        assert step("pad(2)", "wan.world.camp===null")
         page.keyboard.press("1")
         start = step("window.ps=wan.world.ps;pad(2)", "ps.map(p=>p.x)")
         moved = step("pad(2,-1,-1);pad(0,-1,1);draw(2)", "ps.map(p=>p.x)")
@@ -88,6 +89,53 @@ def drive():
         assert step("pad(0);draw()", phases) == [None,None]
         assert not errors and not remote, (errors,remote)
         print("Dual pad test passed. Casts in metres", casts)
+
+        # Walk the evening from spawn using only sampled stick and button values.
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_function("!!window.paint", polling=50)
+        step('draw();pad(0,0);pad(1)')
+        step('pad(0);pad(1,0)')
+        assert step('pad(1);pad(0,0)', 'wan.world.shot') == 'arrival'
+        assert step('pad(0);draw();pad(1,0)', 'wan.world.shot') is None
+        assert step('pad(1);pad(0,3)', '!document.getElementById("list").hidden')
+        step('pad(0);draw();pad(1,3)')
+        step("""pad(1)
+            window.w=wan.world
+            window.advance=n=>{wan.devices.scan(pads);skip(n)}
+            window.walk=(x,z)=>{
+              const p=w.ps[1],c=Math.cos(.335),s=Math.sin(.335)
+              for(let i=0;i<200;i++){
+                const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
+                if(d<.045)break
+                const speed=(.19+.81*Math.min(1,d*4))/d
+                pad(1,-1,(dx*c-dz*s)*speed,(dx*s+dz*c)*speed)
+                advance(1)
+              }
+              pad(1);advance(12)
+              if(Math.hypot(x-p.x,z-p.z)>.12)throw Error('Cannot walk to '+[x,z])
+            }
+            window.work=n=>{pad(1,0);advance(n);pad(1);advance(1)}
+        """)
+        assert step("""pad(0,0);work(1);pad(0);advance(1);pad(0,0);advance(39);pad(0);advance(1)
+                 walk(-4.68,-.68);work(1);walk(-4.68,-2.47);work(48)""",
+                    '[w.camp.wood,w.camp.tents]') == [[True,True],[True,False]]
+        assert step('walk(-4.68,-.68);walk(.28,-.68);walk(.28,-2.86);work(48)',
+                    '[w.camp.tents,w.ps[0].f.phase]') == [[True,True],'bite']
+        assert step('walk(-.92,-1.76);pad(0,0);work(60)', 'w.camp.fireLit')
+        assert step('advance(2000);pad(0)', 'w.ps[0].f.phase') == 'land'
+        assert step('pad(0,0);advance(1);pad(0);advance(1);work(1)',
+                    '[w.camp.supper,w.cooked,w.stock]') == [True,1,0]
+        assert step('walk(.28,-2.86);work(1)','w.invited')
+        assert 'wants to sleep' in page.locator('#notice').text_content()
+        assert not step('pad(0,1)', 'w.invited')
+        assert step('pad(0);work(1);pad(0,0)', 'w.shot') == 'sleep'
+        assert step('pad(0);advance(265)', 'w.shot') == 'sleep'
+        assert step('advance(100)', 'w.shot') == 'dawn'
+        assert page.locator('#sceneTitle').text_content() == 'Good morning'
+        assert step('pad(1,0)', '[w.shot,w.camp.phase,w.ps[0].f]') == [None,'morning',None]
+        assert step('pad(1);pad(0,0)', 'w.ps[0].f.phase') == 'aim'
+        assert not errors and not remote, (errors,remote)
+        print('Trip passed. Two virtual pads from spawn through a catch, supper, two invitations, dawn and a fresh rod.')
         page.close()
 
         # Check the final offline file separately with real keyboard events.
@@ -109,6 +157,8 @@ def drive():
         page.keyboard.press('Escape')
         page.wait_for_selector('#start',state='visible')
         page.keyboard.press('Enter')
+        page.wait_for_selector('#story',state='visible')
+        page.keyboard.press('Space')
         page.wait_for_selector('#hud',state='visible')
         page.keyboard.press('x')
         page.wait_for_function("document.querySelector('#act0').textContent.includes('Hold')&&document.querySelector('#meter0').hidden===false")

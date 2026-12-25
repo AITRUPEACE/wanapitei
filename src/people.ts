@@ -89,7 +89,7 @@ function flecks(color:number){
  }
  return {mesh,put,splash}
 }
-export function playerView(scene:T.Scene,id:number){
+export function playerView(scene:T.Object3D,id:number){
  const body=new T.Group(),lower=new T.Group()
  const arms=[limb(id,-1),limb(id,1)],legs=[leg(id,-1),leg(id,1)]
  const face=head(id)
@@ -142,6 +142,15 @@ export function playerView(scene:T.Scene,id:number){
    arms[i].rotation.x=done?-2.44:f?-1.29-load*.45-lift*.34-wind*.74-strike*.31+(reel&&f.reeling&&i!==id?.25*Math.sin(t*17):0):p.help?-1.07:d*stride*.59
    arms[i].rotation.z=f?-d*(.31-.43*wind)+pull*.25:d*.082
    legs[i].rotation.x=-d*stride*.57
+  }
+  if(p.work){
+   const swing=Math.sin(p.work.ticks*(p.work.kind==='ignite'?.58:.32))
+   face.rotation.x=.37
+   body.rotation.x=.34+swing*.099
+   body.position.y=-.116+swing*.046
+   arms[0].rotation.x=-1.08+swing*.36
+   arms[1].rotation.x=-1.08-swing*.36
+   arms[0].rotation.z=.39;arms[1].rotation.z=-.39
   }
   anchor.set(x,y+2.103+body.position.y,z)
   pole.base.visible=!!f&&!done

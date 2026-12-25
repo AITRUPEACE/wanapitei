@@ -1,18 +1,29 @@
+import {applyCamp,canRest,newCamp,type Camp,type CampEvent,type Seat} from './trip.ts'
 import {castStep,line,type Fishing,H,MAX_LINE,MIN_CAST,MAX_CAST,aiming,profiles,range,setRodAside} from './feel.ts'
 export const YAW=.335, PITCH=.725, CY=Math.cos(YAW), SY=Math.sin(YAW), SP=Math.sin(PITCH),CP=Math.cos(PITCH)
-export const DOCK=2.06, TIP=4.72, FIRE=[-2.19,-1.16], WORLD_LIMIT=11.5
+export const DOCK=2.06, TIP=4.72, FIRE=[-2.19,-2.03], WORLD_LIMIT=11.5
 export const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 export const mix=(x:number,y:number,q:number)=>x+(y-x)*q
 export const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 export const shore=(x:number)=>.56+.28*Math.sin(.99*x+.15)+.18*Math.cos(1.83*x)+.36*Math.sin(.43*x)
 export function deck(x:number,z:number){return z>.15&&z<TIP+.1&&Math.abs(x-DOCK)<1.14}
 export function ground(x:number,z:number){return deck(x,z)? .36+.04*clamp((z-.15)*3,0,1):.36}
-export const tents=[[-3.95,-3.74,.38],[.28,-4.63,-.24]]
-export const chairs=[[-3.52,-1.52,1.2],[-1.71,-2.5,-.15]]
+export const tents=[[-3.95,-4.52,.38],[.28,-4.87,-.24]]
+// Solid footprints remain reserved while the tents are rolled up.
+export const woodPiles=[[-4.99,-1.57,.23],[2.54,-1.53,-.42]]
+export const pitchTicks=48, strikeTicks=60
+export const shotTicks={arrival:180,sleep:360}
+export type Interlude = keyof typeof shotTicks | 'dawn'
+export type Work = {kind:'pitch'|'ignite',id:Seat,ticks:number,total:number}
+export type Interaction = {kind:'pitch'|'collect',id:Seat}
+ | {kind:'ignite'|'cook'|'gather'|'catch'|'supper'|'rest'|'answer'|'waiting'
+        |'rod'|'net'|'walk'|'water'|'fire'}
+export const chairs=[[-3.52,-2.39,1.2],[-1.71,-3.37,-.15]]
+export const traySpot=[-3.01,-3.3]
 export const forest=[[-6.3,-2.8,1.07],[-6.82,-5.56,.76],[-9.6,-2.45,.95],[4.97,-3.7,.96],[6.55,-1.44,.64],[8.7,-4.3,.91],[.96,-7.53,.95],[-2.93,-7.5,.88]]
 export const boulders=[[-6.24,-.59,.71],[-7.91,-.22,.86],[-9.5,-4.2,.71],[3.14,-4.18,.68],[7.22,-4,.51],[9.33,-1.47,.93],[-5.91,-6.46,.62]]
 export const blockers:number[][]=[
- [...FIRE,.71],...chairs.map(([x,z])=>[x,z,.39]),[-2.98,-2.54,.4],
+ [...FIRE,.71],...chairs.map(([x,z])=>[x,z,.39]),[...traySpot,.4],
  ...forest.map(([x,z])=>[x,z,.32]),...boulders.map(([x,z,s])=>[x,z,s*.9]),
  ...tents.flatMap(([x,z])=>[[x,z-.45,1.04],[x,z+.45,1.04]])]
 for(const side of [-1,1])for (const z of [.13,2.31,4.49]) blockers.push([DOCK+side*.9,z,.10])
@@ -25,11 +36,11 @@ export function valid(x:number,z:number){
 export type Controls={x:number,z:number,act:boolean,pressed:boolean,cancel:boolean,net:boolean,run:boolean,digital?:boolean}
 export const empty=():Controls=>({x:0,z:0,act:false,pressed:false,cancel:false,net:false,run:false})
 export const species=profiles.map(p=>p.name)
-export type Angler={index:number,x:number,z:number,px:number,pz:number,vx:number,vz:number,angle:number,steps:number,
+export type Angler={index:Seat,work:Work|null,x:number,z:number,px:number,pz:number,vx:number,vz:number,angle:number,steps:number,
  f:Fishing|null,dir:number,which:number,cm:number,caught:number,kept:number,helped:number,casts:number,
  limited:boolean,help:boolean,toast:string,ttl:number}
-function actor(index:number,x:number,z:number):Angler{
- return {index,x,z,px:x,pz:z,vx:0,vz:0,angle:YAW+(index?-.23:.12),steps:0,
+function actor(index:Seat,x:number,z:number):Angler{
+ return {index,work:null,x,z,px:x,pz:z,vx:0,vz:0,angle:YAW+(index?-.23:.12),steps:0,
  f:null,dir:0,which:0,cm:0,caught:0,kept:0,helped:0,casts:0,limited:false,help:false,toast:'',ttl:0}
 }
 export function waterHere(p:Angler) {
@@ -111,13 +122,152 @@ export function canNet(p:Angler,q:Angler){return !p.f&&q.f?.phase==='reel'&&Math
 function tell(p:Angler,msg:string,sec=2){p.toast=msg;p.ttl=sec}
 export class World {
  ps=[actor(0,-.40,-.25),actor(1,1.15,-.83)]
- time=0; cooked=0; meal=0; fire=1; day=0
+ time=0; cooked=0; meal=0
+ camp:Camp|null=null
+ shot:Interlude|null=null
+ shotTick=0
+ dusk=0
+ fireAge=0
+
+ startTrip(){
+  this.camp=newCamp()
+  this.shot='arrival'
+  this.shotTick=0
+ }
+
+ get stock(){return this.ps[0].kept+this.ps[1].kept-this.cooked}
+ get invited(){return !!this.camp?.restVotes.some(Boolean)}
+
+ private changeCamp(event:CampEvent){
+  if(!this.camp)return
+  const result=applyCamp(this.camp,event,this.stock)
+  if(this.camp===result.camp)return
+  this.camp=result.camp
+  this.cooked+=result.consumeFish
+  if(result.consumeFish)this.meal=5
+  if(this.camp.phase==='morning'){
+   this.shot='sleep'
+   this.shotTick=0
+   this.meal=0
+   for(const p of this.ps){p.work=null;p.ttl=0;p.vx=p.vz=0}
+  }
+ }
+
+ // Hold all movement and rod clocks while a shot owns the camera.
+ private advanceShot(inputs:Controls[]){
+  const shot=this.shot!
+  const pressed=inputs.some(c=>c.pressed)
+  if(shot==='dawn'){
+   this.shotTick=Math.min(this.shotTick+1,21)
+   if(pressed)this.shot=null
+   return
+  }
+  if(++this.shotTick<shotTicks[shot]&&!pressed&&!inputs.some(c=>c.cancel))return
+  this.shotTick=0
+  if(shot==='arrival'){this.shot=null;return}
+  this.shot='dawn'
+  this.dusk=0
+  // Both skipping and watching the night end at the same unobstructed spawn.
+  for(const [i,p] of this.ps.entries()){
+   p.px=p.x=i?1.15:-.40;p.pz=p.z=i?-.83:-.25;p.angle=YAW+(i?-.23:.12)
+   p.vx=p.vz=0;p.help=p.limited=false
+  }
+ }
+
+ // The HUD and the fixed step ask the same question. Rod users can always finish a catch.
+ interaction(p:Angler):Interaction {
+  if(p.f)return {kind:'rod'}
+  if(p.help)return {kind:'net'}
+  const c=this.camp
+  const ordinary=actionHere(p)
+  if(!c)return {kind:ordinary}
+  if(c.phase==='morning')return {kind:ordinary==='fire'?'walk':ordinary}
+  if(this.invited)return {kind:c.restVotes[p.index]?'waiting':'answer'}
+  const dist=([x,z]:number[])=>Math.hypot(p.x-x,p.z-z)
+  for(const id of [0,1] as const){
+   if(!c.wood[id]&&dist(woodPiles[id])<1.61)return {kind:'collect',id}
+  }
+  const id=dist(tents[0])<=dist(tents[1])?0:1
+  // Compare distance from the edge of each prop where the hot spots meet.
+  if(dist(tents[id])<2.42&&(ordinary!=='fire'||dist(tents[id])-.73<dist(FIRE))){
+   if(!c.tents[id])return {kind:'pitch',id}
+   if(canRest(c))return {kind:'rest'}
+  }
+  if(ordinary!=='fire')return {kind:ordinary}
+  if(!c.fireLit)return {kind:c.wood.every(Boolean)?'ignite':'gather'}
+  return {kind:c.supper?'supper':this.stock>0?'cook':'catch'}
+ }
+
+ // Only the initial press starts work. A held button can't spend another resource.
+ private interact(p:Angler,c:Controls,alreadyInvited:boolean){
+  const a=this.interaction(p)
+  if(a.kind==='pitch'||a.kind==='ignite'){
+   const id=a.kind==='pitch'?a.id:0
+   if(p.work&&(p.work.kind!==a.kind||p.work.id!==id))p.work=null
+   if(c.pressed&&c.act&&!p.work){
+    p.work={kind:a.kind,id,ticks:0,total:a.kind==='pitch'?pitchTicks:strikeTicks}
+    p.ttl=0
+   }
+   if(!c.act||c.cancel)p.work=null
+   if(p.work){
+    const [x,z]=a.kind==='pitch'?tents[id]:FIRE
+    p.vx=p.vz=0
+    p.angle+=deltaAngle(p.angle,Math.atan2(x-p.x,z-p.z))*.31
+    if(++p.work.ticks>=p.work.total){
+     this.changeCamp(a.kind==='ignite'?{kind:'ignite'}:{kind:'pitch',id})
+     p.work=null
+     tell(p,a.kind==='pitch'?'Tent pitched':'Fire lit',1)
+    }
+    return true
+   }
+  }else p.work=null
+  if(c.cancel||!c.pressed)return false
+  switch(a.kind){
+   case 'collect':
+    this.changeCamp(a)
+    tell(p,'Dry wood · '+this.camp!.wood.filter(Boolean).length+' / 2',1.1)
+    break
+   case 'cook':this.changeCamp({kind:'cook'});break
+   case 'rest':
+   case 'answer':
+    // A simultaneous press before the invitation was visible is not consent.
+    if(a.kind==='rest'||alreadyInvited)this.changeCamp({kind:'rest',seat:p.index})
+    return true
+   case 'water':
+    p.f=newCast(p)
+    if(!p.f){tell(p,'Try a clearer patch of water');return true}
+    aimRod(p.f,c)
+    p.dir=p.f.bearing;p.angle=p.dir;p.vx=p.vz=0;p.ttl=0
+    return true
+   case 'fire':
+    if(this.stock>0){this.cooked++;this.meal=4}
+    else tell(p,'Keep a fish for supper')
+    break
+   case 'walk':if(!this.camp)tell(p,'Head to the water',1.65);break
+  }
+  return false
+ }
+
  pause(){
-  for(const p of this.ps)if(p.f)setRodAside(p.f)
+  for(const p of this.ps){p.work=null;if(p.f)setRodAside(p.f)}
+  if(this.invited)this.changeCamp({kind:'cancelRest'})
  }
  step(inputs:Controls[]){
+  if(this.shot){this.advanceShot(inputs);return}
   this.time+=H;this.meal=Math.max(0,this.meal-H)
-  const ps=this.ps
+  const ps=this.ps, c0=this.camp
+  if(c0?.phase==='evening'){
+   const target=c0.supper?1:c0.fireLit?.55:.16
+   this.dusk=Math.min(target,this.dusk+H*.21)
+   if(c0.fireLit)this.fireAge+=H
+  }
+  const invited=this.invited
+  // A shared pickup can reveal a different action at the very same spot.
+  // Never repurpose seat two's simultaneous press based on seat one's success.
+  const intended=c0&&inputs[1].pressed?this.interaction(ps[1]):null
+  // Declining on either pad beats accepting on the other. Don't leak the other A to a rod.
+  const declined=invited&&ps.some(p=>!p.f&&inputs[p.index].cancel)
+  if(declined)this.changeCamp({kind:'cancelRest'})
   for(const p of ps){
    const c=inputs[p.index],q=ps[1-p.index]
    p.px=p.x;p.pz=p.z;p.limited=false;p.ttl=Math.max(0,p.ttl-H)
@@ -149,19 +299,14 @@ export class World {
     }
     continue
    }
-   if(c.pressed){
-    if(waterHere(p)){
-     p.f=newCast(p)
-     if(!p.f){tell(p,'Try a clearer patch of water');continue}
-     aimRod(p.f,c)
-     p.dir=p.f.bearing;p.angle=p.dir;p.vx=p.vz=0;p.ttl=0
-     continue
-    }
-    if(actionHere(p)==='fire'){
-     const available=ps[0].kept+ps[1].kept-this.cooked
-     if(available){this.cooked++;this.meal=4}
-     else tell(p,'Keep a fish for supper')
-    }else tell(p,'Head to the water',1.65)
+   if(declined)continue
+   if(p.index===1&&intended&&this.camp!==c0){
+    const now=this.interaction(p)
+    if(now.kind!==intended.kind||('id' in now&&'id' in intended&&now.id!==intended.id))continue
+   }
+   if(this.interact(p,c,invited)){
+    if(this.shot)return
+    continue
    }
    const mag=Math.max(1,Math.hypot(c.x,c.z)),speed=(c.run?5:3.22)/mag
    const vx=(c.x*CY+c.z*SY)*speed,vz=(-c.x*SY+c.z*CY)*speed

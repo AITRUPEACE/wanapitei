@@ -30,8 +30,8 @@ h1,h2{font:700 5.18em/1.08 Title,Georgia,serif;letter-spacing:-.058em;text-shado
 #tip{font-size:.912em;line-height:1.42;margin:.78em 0 1.65em;color:#f6efd9;max-width:28em}
 #actions button,.help-actions button{background:#113732;border:1px solid #cce3d067;border-radius:.78em;padding:.72em 1.23em;box-shadow:0 3px 0 #041e1d7a;font-size:1.05em}
 #actions #start,.help-actions #close{background:#ffcc71;border-color:#ffe9ab;color:#183933;box-shadow:0 4px 0 #ab6a36;padding-left:1.43em}
-#start span,#guide span{font:800 .77em Game,sans-serif;display:inline-flex;padding:.075em .44em;border-radius:.37em;border:1.5px solid #1d3c3466}
-#guide span{color:var(--mint);border-color:#8cd9c473}#swap{position:absolute;margin-top:1.42em;font-size:.88em;color:#e3efe2;text-decoration:underline;text-underline-offset:.22em}
+#start span,#free span,#guide span,#places span{font:800 .77em Game,sans-serif;display:inline-flex;padding:.075em .44em;border-radius:.37em;border:1.5px solid #1d3c3466}
+#free span,#guide span,#places span{color:var(--mint);border-color:#8cd9c473}#swap{position:absolute;margin-top:1.42em;font-size:.88em;color:#e3efe2;text-decoration:underline;text-underline-offset:.22em}
 #tools,#location{position:absolute;top:4.2vh}
 #tools{right:3.45vw;display:flex;gap:.52em}
 #tools button{position:relative;width:2.47em;height:2.47em;background:var(--bg);box-shadow:0 2px 3px #0c342e44;border:1px solid #fff5;border-radius:50%}
@@ -91,7 +91,11 @@ kbd{font:800 .86em Game,sans-serif;line-height:1.18;color:#183933;background:var
 #help{padding:1.25em 1.7em;width:37em}
 @media (max-aspect-ratio:13/10){.card.active{width:22.4em}}
 @media (orientation:portrait){.meter{flex-direction:column;gap:.24em}.stat{width:100%}.card.active{width:16em}#help{max-width:90vw}}
-#places{font-size:.91em;color:var(--gold);display:flex;margin-top:1.42em;white-space:pre}
+#other{display:flex;align-items:center;gap:1.7em;margin-top:1.48em}
+#other button{font-size:.96em}
+#places{color:var(--gold)}
+#places span{color:var(--gold);border-color:#f2d79477}
+#actions button{white-space:nowrap}
 #swap{margin-top:.9em}
 #travel,#fade{position:absolute;inset:0;pointer-events:none}
 #game{touch-action:none}
@@ -106,3 +110,32 @@ kbd{font:800 .86em Game,sans-serif;line-height:1.18;color:#183933;background:var
 #chapters{display:flex}#scrub{accent-color:var(--gold);width:19vw;cursor:pointer}#seconds{color:var(--cream);font-size:.77em;white-space:nowrap}
 #quote{position:absolute;bottom:19vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#132d2bec;font:700 1.62em Title,Georgia,serif;padding:.4em .9em;border-radius:.7em;color:#ffedbe}
 @media(max-aspect-ratio:13/10){#strip{width:93vw;gap:.3em;justify-content:center;flex-wrap:wrap}#seconds{display:none}}
+/* The camp list never pauses play. Each player keeps a separate hold meter. */
+#journal,#list{position:absolute;left:3.5vw;top:4.2vh;border:1px solid #ffe4ab40;border-radius:.82em;box-shadow:0 .24em .62em #09231f31;background:var(--bg);pointer-events:auto}
+#journal{font:700 1.14em Title,Georgia,serif;padding:.35em .64em;gap:.51em}
+#journal svg{height:1.38em;width:1.38em;color:var(--gold)}
+#journal kbd{background:#ffffff18;color:var(--gold);font-size:.7em;outline:1px solid #ffe7bf55}
+#list{top:calc(4.2vh + 3.12em);width:16em;padding:1.05em 1.15em 1em;z-index:2;pointer-events:none}
+#list small,#stamp{display:block;letter-spacing:.21em;color:var(--gold);font-size:.68em}
+#list h2{font-size:1.48em;letter-spacing:-.035em;margin:.19em 0 .57em}
+#tasks div{display:flex;align-items:center;gap:.59em;padding:.24em 0;font-size:.93em}
+#tasks i{display:grid;place-items:center;width:1.15em;height:1.15em;font-size:.88em;font-style:normal;border:1px solid #fff8;border-radius:.32em}
+#tasks .done{color:var(--mint)}#tasks .done i{background:var(--mint);color:#142e2e;border-color:transparent}
+#tasks b{margin-left:auto;font:inherit;font-size:.86em}
+#hint{margin:.65em 0 0;border-top:1px solid #ffe4ab40;padding-top:.69em;color:#ffdc95;line-height:1.32;font-size:.85em}
+.work{height:.39em;border-radius:1em;overflow:hidden;background:#ffffff29;margin-top:.51em}
+.work i{height:100%;display:block;background:var(--color);border-radius:inherit}
+#notice:not(:empty){max-width:54vw;text-align:center;white-space:normal}
+#story,#veil{position:absolute;inset:0;pointer-events:none}
+#story{background:linear-gradient(0deg,#061724bb,transparent 40%);text-shadow:0 2px 12px #0e252abb}
+#story[data-shot=dawn]{background:linear-gradient(0deg,#091e27be,transparent 50%)}
+#veil{background:#0b2229;z-index:1}
+#caption{position:absolute;left:5.2vw;bottom:8.3vh;display:grid;gap:.25em;max-width:60vw}
+#stamp{font-size:.91em;letter-spacing:.24em;color:#ffdf98}
+#sceneTitle{font:700 3.2em/1.1 Title,Georgia,serif;letter-spacing:-.04em}
+#memory{font-size:1.06em}
+#forward{background:var(--bg);border-radius:.83em;position:absolute;right:4.2vw;bottom:7.8vh;padding:.68em 1.05em;border:1px solid #ffdfa477;pointer-events:auto}
+#story[data-shot=dawn] #forward{background:var(--gold);color:#162d2b;font-size:1.16em;box-shadow:0 .2em #8c4c20}
+#story[data-shot=dawn] kbd{background:#143732;color:var(--gold)}
+@media(max-aspect-ratio:13/10){#notice:not(:empty){font-size:.85em;max-width:39vw}}
+@media(orientation:portrait){#caption{max-width:91vw;bottom:21vh}#notice:not(:empty){max-width:86vw}}

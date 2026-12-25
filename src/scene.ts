@@ -1,6 +1,10 @@
 import * as T from 'three'
-import {CY,SY,SP,CP,clamp,frameFor,mix,World} from './sim.ts'
+import {CY,SY,SP,CP,clamp,frameFor,mix,shotTicks,World} from './sim.ts'
 import {makeCamp,loadProps,extent,focus} from './art.ts'
+import {campGear} from './campArt.ts'
+import {eveningView} from './eveningView.ts'
+import {riverCut} from './arrival.ts'
+import {companion} from './companion.ts'
 import {playerView} from './people.ts'
 
 export async function makeView(canvas:HTMLCanvasElement,world:World){
@@ -14,9 +18,17 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
  Object.assign(sun.shadow.camera,{left:-18,right:18,bottom:-16,top:16,near:.05,far:60})
  sun.shadow.normalBias=.023;sun.shadow.bias=-.00027;sun.shadow.radius=2.6
  sun.shadow.camera.updateProjectionMatrix()
- scene.add(new T.HemisphereLight(0xfff4dd,0xb9d4e2,1.65),sun)
+ const hemi=new T.HemisphereLight(0xfff4dd,0xb9d4e2,1.65)
+ scene.add(hemi,sun)
  await loadProps()
- const environment=makeCamp(scene),characters=[playerView(scene,0),playerView(scene,1)]
+ const environment=makeCamp(scene,world),gear=campGear(scene,world)
+ const shots=eveningView(scene,world,sun,hemi)
+ const actors=new T.Group()
+ const catRoot=new T.Group()
+ scene.add(actors,catRoot)
+ const drawCat=companion(catRoot,world)
+ const characters=[playerView(actors,0),playerView(actors,1)]
+ let previousShot:T.Scene|null=null
  let width=1,height=1,aspect=1,quality=1
  const resize=(q=quality)=>{
   quality=q;width=window.innerWidth;height=window.innerHeight;aspect=width/height
@@ -33,10 +45,18 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
  }
  const draw=(dt:number,t:number,alpha:number,title:boolean,snap=false)=>{
   environment(t)
+  drawCat()
+  const changed=gear(t)
+  const interlude=shots.frame(aspect)
+  if(changed||previousShot!==(interlude?.scene??null))r.shadowMap.needsUpdate=true
+  previousShot=interlude?.scene??null
+  actors.visible=world.shot!=='sleep'
   for(let i=0;i<2;i++)characters[i].update(world.ps[i],t,alpha)
   const box=frameFor(world.ps,aspect)
   const front=title&&aspect>1.15
-  const uh=front?-2.95:box.u,vh=front?-1.50:box.v,hh=front?10.48:box.view
+  const arrival=world.shot==='arrival'?clamp((shotTicks.arrival-world.shotTick)/(shotTicks.arrival-riverCut),0,1):0
+  const campOffset=world.camp&&!world.ps.some(p=>p.f)?.88:0
+  const uh=front?-2.95:box.u,vh=front?-1.50:box.v-arrival*.54-campOffset,hh=front?10.48:box.view+arrival*2.7
   if(h===0||snap){u=uh;v=vh;h=hh}
   const ease=(period:number)=>1-Math.pow(2,-dt/period)
   u=mix(u,uh,ease(.116));v=mix(v,vh,ease(.117));h=mix(h,hh,ease(hh>h?.107:.31))
@@ -59,9 +79,13 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
    point.set((point.x+1)*canvas.width/2,(point.y+1)*canvas.height/2,(point.z+1)/2)
   }
   extent.set(h/(canvas.height*.69),h/(canvas.height*1.12))
-  r.render(scene,camera)
+  if(interlude){
+   // Gameplay occlusion cutouts are unnecessary while both campers are under canvas.
+   for(const point of focus)point.set(-10000,-10000,0)
+   r.render(interlude.scene,interlude.camera)
+  }else r.render(scene,camera)
   return {heads:characters.map(ch=>screen(ch.anchor)),floats:characters.map(ch=>screen(ch.floatAnchor)),
     height:h,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
  }
- return {draw,resize,renderer:r}
+ return {draw,resize,renderer:r,riverSet:shots.riverSet}
 }
