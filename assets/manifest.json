@@ -1,0 +1,132 @@
+{
+  "tent-ochre": {
+    "uri": "assets/glb/tent-ochre.glb",
+    "pivot": "ground at centre, door on +Z",
+    "sizeXYZ": [
+      2.87,
+      1.562,
+      2.672
+    ],
+    "triangles": 330
+  },
+  "tent-spruce": {
+    "uri": "assets/glb/tent-spruce.glb",
+    "pivot": "ground at centre, door on +Z",
+    "sizeXYZ": [
+      2.87,
+      1.562,
+      2.672
+    ],
+    "triangles": 330
+  },
+  "fire-ring": {
+    "uri": "assets/glb/fire-ring.glb",
+    "pivot": "centre at ground, add fire separately",
+    "sizeXYZ": [
+      1.576,
+      0.659,
+      1.58
+    ],
+    "triangles": 632
+  },
+  "flame": {
+    "uri": "assets/glb/flame.glb",
+    "pivot": "base of flame, use unlit material in runtime",
+    "sizeXYZ": [
+      0.576,
+      0.873,
+      0.598
+    ],
+    "triangles": 68
+  },
+  "dock": {
+    "uri": "assets/glb/dock.glb",
+    "pivot": "water under centre, deck +0.40 m, outer end +Z",
+    "sizeXYZ": [
+      2.528,
+      1.574,
+      4.83
+    ],
+    "triangles": 1944
+  },
+  "chair": {
+    "uri": "assets/glb/chair.glb",
+    "pivot": "ground midpoint, looks toward +Z",
+    "sizeXYZ": [
+      0.716,
+      1.024,
+      0.8
+    ],
+    "triangles": 392
+  },
+  "dinghy": {
+    "uri": "assets/glb/dinghy.glb",
+    "pivot": "waterline at centre, bow points -Z",
+    "sizeXYZ": [
+      1.97,
+      0.51,
+      3.284
+    ],
+    "triangles": 1700
+  },
+  "paddle": {
+    "uri": "assets/glb/paddle.glb",
+    "pivot": "grip at origin, blade toward -Z",
+    "sizeXYZ": [
+      0.186,
+      0.064,
+      1.587
+    ],
+    "triangles": 80
+  },
+  "key-float": {
+    "uri": "assets/glb/key-float.glb",
+    "pivot": "base of marker, key extends toward +X",
+    "sizeXYZ": [
+      0.364,
+      0.138,
+      0.171
+    ],
+    "triangles": 160
+  },
+  "wood": {
+    "uri": "assets/glb/wood.glb",
+    "pivot": "ground centre",
+    "sizeXYZ": [
+      1.043,
+      0.35,
+      0.68
+    ],
+    "triangles": 332
+  },
+  "pine": {
+    "uri": "assets/glb/pine.glb",
+    "pivot": "trunk at ground",
+    "sizeXYZ": [
+      2.76,
+      6.33,
+      2.625
+    ],
+    "triangles": 100
+  },
+  "granite": {
+    "uri": "assets/glb/granite.glb",
+    "pivot": "surface intersection",
+    "sizeXYZ": [
+      2.123,
+      0.963,
+      1.42
+    ],
+    "triangles": 76
+  },
+  "mobile-home": {
+    "uri": "assets/glb/mobile-home.glb",
+    "pivot": "ground under body, front on +Z, door at X +0.85, Z +1.63",
+    "sizeXYZ": [
+      9.079,
+      3.334,
+      4.298
+    ],
+    "triangles": 1200
+  }
+}

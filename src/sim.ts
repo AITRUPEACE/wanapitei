@@ -1,0 +1,221 @@
+import {castStep,line,type Fishing,H,MAX_LINE,MIN_CAST,MAX_CAST,aiming,profiles,range,setRodAside} from './feel.ts'
+export const YAW=.335, PITCH=.725, CY=Math.cos(YAW), SY=Math.sin(YAW), SP=Math.sin(PITCH),CP=Math.cos(PITCH)
+export const DOCK=2.06, TIP=4.72, FIRE=[-2.19,-1.16], WORLD_LIMIT=11.5
+export const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
+export const mix=(x:number,y:number,q:number)=>x+(y-x)*q
+export const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
+export const shore=(x:number)=>.56+.28*Math.sin(.99*x+.15)+.18*Math.cos(1.83*x)+.36*Math.sin(.43*x)
+export function deck(x:number,z:number){return z>.15&&z<TIP+.1&&Math.abs(x-DOCK)<1.14}
+export function ground(x:number,z:number){return deck(x,z)? .36+.04*clamp((z-.15)*3,0,1):.36}
+export const tents=[[-3.95,-3.74,.38],[.28,-4.63,-.24]]
+export const chairs=[[-3.52,-1.52,1.2],[-1.71,-2.5,-.15]]
+export const forest=[[-6.3,-2.8,1.07],[-6.82,-5.56,.76],[-9.6,-2.45,.95],[4.97,-3.7,.96],[6.55,-1.44,.64],[8.7,-4.3,.91],[.96,-7.53,.95],[-2.93,-7.5,.88]]
+export const boulders=[[-6.24,-.59,.71],[-7.91,-.22,.86],[-9.5,-4.2,.71],[3.14,-4.18,.68],[7.22,-4,.51],[9.33,-1.47,.93],[-5.91,-6.46,.62]]
+export const blockers:number[][]=[
+ [...FIRE,.71],...chairs.map(([x,z])=>[x,z,.39]),[-2.98,-2.54,.4],
+ ...forest.map(([x,z])=>[x,z,.32]),...boulders.map(([x,z,s])=>[x,z,s*.9]),
+ ...tents.flatMap(([x,z])=>[[x,z-.45,1.04],[x,z+.45,1.04]])]
+for(const side of [-1,1])for (const z of [.13,2.31,4.49]) blockers.push([DOCK+side*.9,z,.10])
+export function valid(x:number,z:number){
+ if(x< -10.6||x>10.6||z< -7.33)return false
+ if(z>shore(x)-.19&&(Math.abs(x-DOCK)>.89||z>TIP-.17))return false
+ for(const [a,b,r]of blockers)if((x-a)**2+(z-b)**2<(r+.243)**2)return false
+ return true
+}
+export type Controls={x:number,z:number,act:boolean,pressed:boolean,cancel:boolean,net:boolean,run:boolean,digital?:boolean}
+export const empty=():Controls=>({x:0,z:0,act:false,pressed:false,cancel:false,net:false,run:false})
+export const species=profiles.map(p=>p.name)
+export type Angler={index:number,x:number,z:number,px:number,pz:number,vx:number,vz:number,angle:number,steps:number,
+ f:Fishing|null,dir:number,which:number,cm:number,caught:number,kept:number,helped:number,casts:number,
+ limited:boolean,help:boolean,toast:string,ttl:number}
+function actor(index:number,x:number,z:number):Angler{
+ return {index,x,z,px:x,pz:z,vx:0,vz:0,angle:YAW+(index?-.23:.12),steps:0,
+ f:null,dir:0,which:0,cm:0,caught:0,kept:0,helped:0,casts:0,limited:false,help:false,toast:'',ttl:0}
+}
+export function waterHere(p:Angler) {
+ const side=p.x-DOCK
+ if(Math.hypot(p.x-FIRE[0],p.z-FIRE[1])<1.69)return false
+ if(deck(p.x,p.z)&&p.z>.53)return true
+ return p.z>shore(p.x)-1.34 && Math.abs(side)>1.21
+}
+export function actionHere(p:Angler){
+ return Math.hypot(p.x-FIRE[0],p.z-FIRE[1])<1.69?'fire':waterHere(p)?'water':'walk'
+}
+// Rocks visible in the rapids also mask the casting area. One layout for art and simulation.
+export const rapids=[
+ [-7.68,5.7,.57],[-8.19,6.19,.33],[-7.53,8.03,.42],[-6.91,9.31,.31],
+ [-9.48,4.82,.57],[-9.1,5.16,.25],[-10.35,5.81,.58],[-9.15,7.42,.53],
+ [-10.64,7.92,.43],[-10.87,8.67,.37],[-9.33,9.31,.46],[-8.93,10.02,.28],
+ [-11.8,4.16,.52],[-12.14,5.26,.53],[-12.34,6.41,.44],[-12.55,9.52,.57],
+ [-13.29,3.03,.46],[-13.65,3.76,.67],[-14.21,4.45,.37],[-14.88,6.72,.47],
+ [-15.61,3.88,.38],[-16.2,5.6,.71],[-15.63,7.92,.44],[-16.82,9.43,.6]
+]
+export function clearWater(x:number,z:number,pad=0){
+ if(z<shore(x)+.34+pad||z<TIP+.22+pad&&Math.abs(x-DOCK)<1.29+pad)return false
+ if(((x-4.19)/(1.15+pad))**2+((z-2.16)/(1.97+pad))**2<1)return false
+ if(x< -6.1&&z>2.18)for(const [a,b,s] of rapids)if((x-a)**2+(z-b)**2<(s+.16+pad)**2)return false
+ return true
+}
+function openRay(p:Angler,theta:number){
+ const dx=Math.sin(theta),dz=Math.cos(theta)
+ for(let d=MIN_CAST;d<MAX_LINE+.06;d+=.13)
+  if(!clearWater(p.x+dx*d,p.z+dz*d,.089))return false
+ return true
+}
+export function newCast(p:Angler){
+ const preferred=deck(p.x,p.z)?(p.z<2.8?-.88:p.index?.62:-.12):p.index?.51:-.14
+ // Pick a continuous open sector. A reticle cannot jump over a rock while charging.
+ let low=0,high=0,best=-Infinity,start:number|null=null
+ for(let i=-61;i<=71;i++){
+  const t=i*.02
+  if(i<71&&openRay(p,t)){
+   if(start===null)start=t
+  }else if(start!==null){
+   const end=t-.02
+   const score=end-start-.27*Math.abs(preferred-clamp(preferred,start,end))
+   if(score>best){best=score;low=start;high=end}
+   start=null
+  }
+ }
+ if(best===-Infinity)return null
+ const pad=Math.min(.14,(high-low)/3)
+ return line(low,high,clamp(preferred,low+pad,high-pad),p.casts*3+p.index)
+}
+export function landingRange(p:Angler,bearing:number){
+ const dx=Math.sin(bearing),dz=Math.cos(bearing)
+ // Work inwards. A clear pocket behind the dock is not a valid landing path.
+ for(let d=MIN_CAST-.04;d>=1.18;d-=.07)
+  if(!clearWater(p.x+dx*d,p.z+dz*d,.059))return Math.min(MIN_CAST,d+.08)
+ return 1.22
+}
+function aimRod(f:Fishing,c:Controls){
+ if(c.digital){
+  if(c.x)f.goal=f.bearing+c.x*H*1.59
+  else if(c.z)f.goal=c.z>0?YAW:(f.low+f.high)/2
+ }else if(Math.hypot(c.x,c.z)>.11){
+  // Undo the orthographic foreshortening. Point down the screen towards the water.
+  if(c.z>0||Math.abs(c.x)>.08){
+   const side=c.x>0?f.high:f.low
+   const theta=c.z>0?YAW+Math.atan2(c.x,c.z/SP):side
+   f.goal=theta
+  }
+ }
+ f.goal=clamp(f.goal,f.low,f.high)
+ f.bearing+=clamp(f.goal-f.bearing,-H*4.6,H*4.6)
+}
+export function floatPose(p:Angler){
+ const f=p.f!,d=aiming(f)?range(f):f.distance
+ return {x:p.x+d*Math.sin(f.bearing),z:p.z+d*Math.cos(f.bearing)}
+}
+export function canNet(p:Angler,q:Angler){return !p.f&&q.f?.phase==='reel'&&Math.hypot(p.x-q.x,p.z-q.z)<2.65}
+function tell(p:Angler,msg:string,sec=2){p.toast=msg;p.ttl=sec}
+export class World {
+ ps=[actor(0,-.40,-.25),actor(1,1.15,-.83)]
+ time=0; cooked=0; meal=0; fire=1; day=0
+ pause(){
+  for(const p of this.ps)if(p.f)setRodAside(p.f)
+ }
+ step(inputs:Controls[]){
+  this.time+=H;this.meal=Math.max(0,this.meal-H)
+  const ps=this.ps
+  for(const p of ps){
+   const c=inputs[p.index],q=ps[1-p.index]
+   p.px=p.x;p.pz=p.z;p.limited=false;p.ttl=Math.max(0,p.ttl-H)
+   p.help=!!canNet(p,q)&&c.net
+   if(p.f){
+    const f=p.f
+    if(f.phase==='land'){
+     p.angle+=deltaAngle(p.angle,YAW)*.137
+     f.age++
+     if(f.age<=24)continue
+     if(c.cancel||c.pressed){
+      if(c.pressed){p.kept++;tell(p,'Kept for supper')}
+      else tell(p,'Back in the river')
+      p.f=null
+     }
+    }else if(c.cancel){p.f=null;tell(p,'Line in',1)}
+    else{
+     const help=!q.f&&inputs[q.index].net&&Math.hypot(p.x-q.x,p.z-q.z)<2.65
+     if(aiming(f)&&(f.phase!=='charge'||c.act))aimRod(f,c)
+     const preparing=aiming(f)
+     castStep(f,c,help,angle=>landingRange(p,angle))
+     if(preparing&&f.phase==='flight'){p.which=f.kind;p.cm=f.cm;p.casts++}
+     p.dir=f.bearing
+     p.angle+=deltaAngle(p.angle,p.dir)*.28
+     if((f.phase as string)==='land'){
+      p.caught++
+      if(f.assisted){q.helped++;tell(q,'Net assist!')}
+     }
+    }
+    continue
+   }
+   if(c.pressed){
+    if(waterHere(p)){
+     p.f=newCast(p)
+     if(!p.f){tell(p,'Try a clearer patch of water');continue}
+     aimRod(p.f,c)
+     p.dir=p.f.bearing;p.angle=p.dir;p.vx=p.vz=0;p.ttl=0
+     continue
+    }
+    if(actionHere(p)==='fire'){
+     const available=ps[0].kept+ps[1].kept-this.cooked
+     if(available){this.cooked++;this.meal=4}
+     else tell(p,'Keep a fish for supper')
+    }else tell(p,'Head to the water',1.65)
+   }
+   const mag=Math.max(1,Math.hypot(c.x,c.z)),speed=(c.run?5:3.22)/mag
+   const vx=(c.x*CY+c.z*SY)*speed,vz=(-c.x*SY+c.z*CY)*speed
+   const k=1-Math.exp(-H*(vx||vz?19:25))
+   p.vx=mix(p.vx,vx,k);p.vz=mix(p.vz,vz,k)
+   let dx=p.vx*H,dz=p.vz*H
+   const r=Math.hypot(p.x-q.x,p.z-q.z)
+   if(r>WORLD_LIMIT-1.25){
+    const nx=(p.x-q.x)/r,nz=(p.z-q.z)/r,out=Math.max(0,dx*nx+dz*nz)
+    const remove=out*clamp(1-(WORLD_LIMIT-r)/1.25,0,1)
+    dx-=remove*nx;dz-=remove*nz
+    p.limited=r>WORLD_LIMIT-.55&&out>.0005
+   }
+   let x=p.x+dx,z=p.z+dz
+   // Resolve contacts on the ground plane. Project a blocked step onto the nearest tangent.
+   if(!valid(x,z)){
+    for(const [tx,tz,radius] of blockers){
+     const len=Math.hypot(x-tx,z-tz)
+     if(len<radius+.243&&len>0){
+      x=tx+(x-tx)/len*(radius+.245)
+      z=tz+(z-tz)/len*(radius+.245)
+     }
+    }
+    if(!valid(x,z)){
+     if(valid(p.x+dx,p.z)){x=p.x+dx;z=p.z}
+     else if(valid(p.x,p.z+dz)){x=p.x;z=p.z+dz}
+     else {x=p.x;z=p.z}
+    }
+   }
+   if(Math.hypot(x-q.x,z-q.z)<=WORLD_LIMIT+.001){p.x=x;p.z=z}
+   p.steps+=Math.hypot(p.x-p.px,p.z-p.pz)*4.7
+   if(vx||vz)p.angle+=deltaAngle(p.angle,Math.atan2(vx,vz))*.26
+   else if(p.help)p.angle=q.dir
+  }
+ }
+}
+export function frameFor(ps:Angler[],aspect:number,px=0){
+ let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
+ function include(x:number,z:number,h:number){
+  const u=CY*x-SY*z,v=(x*SY+z*CY)*SP-h*CP
+  minX=Math.min(minX,u);maxX=Math.max(maxX,u);minZ=Math.min(minZ,v);maxZ=Math.max(maxZ,v)
+ }
+ for(const p of ps){
+  include(p.x,p.z,2.25);include(p.x,p.z,.05)
+  if(p.f){
+   const f=p.f
+   if(f.phase==='land'){include(p.x,p.z,3.04);continue}
+   const d=aiming(f)?Math.min(MAX_CAST,range(f)+.95):Math.max(f.distance,3.1)
+   include(p.x+Math.sin(p.dir)*d,p.z+Math.cos(p.dir)*d,-.48)
+  }
+ }
+ const w=maxX-minX,h=maxZ-minZ
+ const fit=Math.max((w+1.9)/(.84*aspect),(h+1.3)/.69)
+ const sep=Math.hypot(ps[1].x-ps[0].x,ps[1].z-ps[0].z)
+ const view=Math.max(8.65+Math.max(0,sep-3.4)*.46,fit)
+ return {u:(minX+maxX)/2+px,v:(minZ+maxZ)/2+.70,view,minX,maxX,minZ,maxZ}
+}

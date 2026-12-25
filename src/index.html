@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wanapitei v0.2 • Mish ’n’ Cris Adventures</title>
+<style>STYLE_INJECT</style></head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="lean" viewBox="0 0 28 24"><path d="M3 12h21m-9-9 9 9-9 9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.3"/></symbol>
+<symbol id="pines" viewBox="0 0 58 58"><circle cx="40" cy="13" r="7" fill="#ffce77"/><path fill="currentColor" d="M13 39H2l6-10H4l6-10H7L15 5l8 14h-3l5 10h-3l6 10H17v4h-4zM36 39H27l5-9h-3l5-8h-2l6-10 6 10h-2l5 8h-3l6 9H40v4h-4z"/><path d="M3 46q8-4 16 0t16 0 17 0M10 53q6-3 13 0t12 0 11 0" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="fish" viewBox="0 0 30 22"><path d="M1 4l8 4c4-4 10-6 16-2l4 5-4 5c-6 4-12 2-16-2l-8 4 2-7z" fill="currentColor"/><circle cx="22" cy="9" r="1.5" fill="#163933"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m-16 6v5h5m6 0h5v-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M15 8q4 4 0 8m3-12q8 8 0 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor"/></symbol>
+<symbol id="controller" viewBox="0 0 30 24"><path d="M7 5h16q3 0 4 7l1 6q0 5-4 2l-5-5h-8l-5 5q-4 3-4-2l1-6q1-7 4-7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8v5m-2.5-2.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="22.7" cy="9" r="1.5" fill="currentColor"/><circle cx="19.5" cy="12" r="1.5" fill="currentColor"/></symbol></svg>
+<canvas id="game" aria-label="Two campers beside the Wanapitei River"></canvas>
+<div id="shade"></div><div id="load"><svg class="crest"><use href="#pines"/></svg><strong>Wanapitei</strong><span id="status">Setting up camp…</span></div>
+<div id="hud" hidden>
+ <div id="location"><svg><use href="#pines"/></svg>Wanapitei</div>
+ <div id="notice"></div>
+ <div id="tags"></div>
+ <div id="cards"></div>
+</div>
+<div id="panel" hidden>
+ <div id="menu">
+  <div id="brand"><svg class="crest"><use href="#pines"/></svg><span>Mish ’n’ Cris Adventures <em>II</em></span></div>
+  <h1 id="title">Wanapitei</h1>
+  <div id="subtitle">A fishing trip for two</div>
+  <div id="seats"></div>
+  <div id="tip">Press A on each controller. Mish joins first.</div>
+  <div id="actions"><button id="start">Head to camp <span>↵</span></button><button id="guide">Controls</button></div>
+  <button id="swap">Swap controllers · Y</button>
+ </div>
+ <div id="help" hidden>
+  <h2>At the river</h2>
+  <p>Cast side by side from the bank or dock.</p>
+  <table><thead><tr><th>Action</th><th>Xbox</th><th>Mish</th><th>Cris</th></tr></thead>
+  <tbody><tr><td>Walk / aim / rod</td><td>Left stick</td><td>Arrows</td><td>WASD</td></tr>
+  <tr><td>Cast / hook / reel</td><td>A</td><td>X</td><td>F</td></tr>
+  <tr><td>Cancel / release</td><td>B</td><td>Z</td><td>G</td></tr>
+  <tr><td>Help with net</td><td>Hold X</td><td>C</td><td>R</td></tr>
+  <tr><td>Run</td><td>RB</td><td>/</td><td>Shift</td></tr>
+  <tr><td>Pause</td><td>Menu</td><td colspan="2">Escape</td></tr></tbody></table>
+  <p><b>Cast.</b> Tap A to aim with the left stick. Hold A for distance, then release. Tap A at the big splash to hook.</p>
+  <p><b>Fight.</b> Follow the arrow with the stick. Hold A to reel. If tension turns red, release A and lower the rod. Lift between runs.</p>
+  <p><b>Land.</b> Keep with A or release with B. Cook at the fire. On keyboard, use your fishing key in place of A.</p>
+  <div id="devices"></div>
+  <div class="help-actions"><button id="close">Back</button><button id="resetPads">Reassign pads</button><button id="resolution">Detail</button></div>
+  <small>B or H &nbsp; Back &nbsp; / &nbsp; M &nbsp; River sound &nbsp; / &nbsp; V &nbsp; Full screen &nbsp; / &nbsp; F2 &nbsp; Stats</small>
+ </div>
+</div>
+<div id="tools" hidden>
+ <button id="sound" title="Toggle river ambience (M)" aria-label="Toggle river ambience" class="muted"><svg><use href="#volume"/></svg></button>
+ <button id="fullscreen" title="Full screen (V)" aria-label="Toggle full screen"><svg><use href="#full"/></svg></button>
+ <button id="pauseGame" title="Pause (Escape)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+</div>
+<div id="stats" hidden></div>
+<audio id="lake" loop preload="none" src="data:audio/mpeg;base64,SOUND_INJECT"></audio>
+<script>const ASSET_DATA=MODEL_INJECT;
+window.addEventListener('error',function(e){document.getElementById('status').innerText='Could not start this build. Open the downloaded file in Chrome with graphics acceleration turned on. '+e.message;document.getElementById('load').hidden=false})
+JS_INJECT</script>
+<!-- LICENSE_INJECT -->
+</body></html>
