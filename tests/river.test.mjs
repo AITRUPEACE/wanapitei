@@ -9,7 +9,7 @@ import {DX,N,X0,bankSamples,riverEdge,farEdge,steps,first,last,crossing,
 
 function evening(){
  const w=new World()
- w.startTrip()
+ w.startTrip(false) // v0.5 save compatibility
  w.step([{...empty(),pressed:true},empty()])
  return w
 }

@@ -1,3 +1,4 @@
+import {worn} from './journey/token.ts'
 import {aiming,range,WARN} from './feel.ts'
 import * as T from 'three'
 import {Batch,v,flat} from './art.ts'
@@ -93,8 +94,20 @@ export function playerView(scene:T.Object3D,id:number){
  const body=new T.Group(),lower=new T.Group()
  const arms=[limb(id,-1),limb(id,1)],legs=[leg(id,-1),leg(id,1)]
  const face=head(id)
+ const tool=new Batch()
+ tool.bar(v(0,-.39,-.12),v(0,-.42,.35),.032,0x89552b)
+ tool.cyl(0,-.42,.34,.079,.079,.245,0x613e2b,9,0,0,.058)
+ for(const sign of [-1,1])tool.cyl(0,-.42+.113*sign,.34,.085,.085,.035,0xc59a58,9)
+ const mallet=tool.mesh()
+ arms[1].add(mallet)
+ const trinket=id===0?worn():null
+ if(trinket){trinket.position.set(0,-.315,.007);arms[0].add(trinket)}
  body.add(jacket(id),face,...arms);lower.add(body,...legs)
  lower.traverse(obj=>{obj.castShadow=false;obj.receiveShadow=false});scene.add(lower)
+ const shine=new Batch()
+ for(let j=0;j<4;j++)shine.oval(0,0,0,.026,j%2?.094:.173,.021,0xfffcd1,0,0,j*Math.PI/4)
+ const glint=shine.mesh(flat,false)
+ scene.add(glint)
  const accent=id?0x87f6ee:0xffcd59
  const marker=new T.Mesh(new T.RingGeometry(.378,.413,36),new T.MeshBasicMaterial({color:accent,transparent:true,opacity:.91,side:T.DoubleSide}))
  marker.rotation.x=-Math.PI/2
@@ -121,7 +134,8 @@ export function playerView(scene:T.Object3D,id:number){
  net.traverse(o=>{o.castShadow=false})
  scene.add(marker,shadow,pole.base,string.mesh,bob,water,aim,bull,wake,...fish,net,dots.mesh,drops.mesh)
  const anchor=v(0,0,0),floatAnchor=v(0,0,0),hand=v(0,0,0),end=v(0,0,0),path=v(0,0,0)
- return {anchor,floatAnchor,update:(p:Angler,t:number,a:number)=>{
+ return {anchor,floatAnchor,update:(p:Angler,t:number,a:number,roasting=false,special=false,found=false,throwing=0)=>{
+  if(trinket)trinket.visible=found
   const x=mix(p.px,p.x,a),z=mix(p.pz,p.z,a),y=ground(x,z,p.river)
   const f=p.f,moving=clamp(Math.hypot(p.px-p.x,p.pz-p.z)*21,0,1)
   const reel=f?.phase==='reel',done=f?.phase==='land',air=f?.phase==='flight'
@@ -143,6 +157,13 @@ export function playerView(scene:T.Object3D,id:number){
    arms[i].rotation.z=f?-d*(.31-.43*wind)+pull*.25:d*.082
    legs[i].rotation.x=-d*stride*.57
   }
+  mallet.visible=p.work?.kind==='stake'
+  if(throwing){
+   arms[1].rotation.x=-2.24+.17*Math.sin(throwing*.053)
+   arms[1].rotation.z=-.14
+   face.rotation.x=-.21
+  }
+  if(roasting){arms[1].rotation.x=-1.35;arms[0].rotation.x=-.82;face.rotation.x=.13}
   if(p.work){
    const swing=Math.sin(p.work.ticks*(p.work.kind==='ignite'?.58:.32))
    face.rotation.x=.37
@@ -151,13 +172,20 @@ export function playerView(scene:T.Object3D,id:number){
    arms[0].rotation.x=-1.08+swing*.36
    arms[1].rotation.x=-1.08-swing*.36
    arms[0].rotation.z=.39;arms[1].rotation.z=-.39
+   if(mallet.visible){
+    const lift=Math.sin(Math.PI*(p.work.ticks+1)/15)**2
+    arms[1].rotation.x=-.84-lift*1.44
+    body.rotation.x=.53-lift*.26
+    face.rotation.x=.52-lift*.18
+   }
   }
   anchor.set(x,y+2.103+body.position.y,z)
   pole.base.visible=!!f&&!done
   for(const obj of [string.mesh,bob,water,aim,bull,wake,dots.mesh,drops.mesh])obj.visible=false
+  glint.visible=false
   net.visible=p.help
   if(net.visible){net.position.set(x+Math.sin(p.angle)*1.23,y+.27,z+Math.cos(p.angle)*1.23);net.rotation.y=p.angle}
-  for(let j=0;j<fish.length;j++)fish[j].visible=!!(done||reel)&&p.which===j
+  for(let j=0;j<fish.length;j++)fish[j].visible=!!(done||reel)&&!special&&p.which===j
   if(!f)return
   const catchFish=fish[p.which]
   if(done){
@@ -203,6 +231,13 @@ export function playerView(scene:T.Object3D,id:number){
   if(!air&&(bite||reel||age<.7)){
    drops.mesh.visible=true
    drops.splash(cx,cz,bite||reel?wash:age,bite?1.22:reel?.45+.82*f.surge:.82)
+  }
+  if(special){
+   glint.visible=reel||bite||f.phase==='drift'&&f.age>48
+   glint.position.copy(end);glint.position.y+=.23
+   glint.rotation.set(-.68,.32,t*2.7)
+   glint.scale.setScalar(1+.36*Math.sin(t*14))
+   return
   }
   // A submerged silhouette swims up to the bait between the two tentative nibbles.
   if(f.phase==='drift'||bite||reel){

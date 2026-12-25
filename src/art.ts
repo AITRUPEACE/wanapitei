@@ -294,7 +294,7 @@ export function makeCamp(scene:T.Scene,world:World){
    flame.visible=!c||c.fireLit
    const striking=world.ps.some(p=>p.work?.kind==='ignite'&&p.work.ticks>20)
    sparks.visible=flame.visible||striking
-   const cooking=c?.phase==='evening'&&c.supper
+   const cooking=c?.phase==='evening'&&(c.supper&&(!world.craft||world.meal>0)||world.ps.some(p=>p.work?.kind==='grill'))
    flame.scale.y=cooking?.48:1
    boat.position.set(river?mooring.x:4.15,.013+.034*Math.sin(t*1.8),river?mooring.z:2.16)
    boat.rotation.y=river?mooring.yaw:-.2

@@ -15,7 +15,7 @@ function storage(){
 }
 function supper(){
  const w=new World()
- w.startTrip()
+ w.startTrip(false) // v0.5 save compatibility
  w.shot=null
  w.camp={...w.camp,supper:true,fireLit:true,tents:[true,false],wood:[true,true]}
  w.ps[0].caught=3;w.ps[0].kept=2;w.cooked=1

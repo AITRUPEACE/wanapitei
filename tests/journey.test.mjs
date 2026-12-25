@@ -16,6 +16,13 @@ function dawn(spawn){
  if(spawn)w.journey.restore(spawn,w.ps)
  return w
 }
+function bait(w,i){
+ assert.equal(w.interaction(w.ps[i]).kind,'worm')
+ tick(w,1,i===0?tap:{},i===1?tap:{})
+ tick(w)
+ assert.equal(w.tackle.state.bait[i],true)
+ assert.equal(w.ps[i].f,null)
+}
 function walk(w,i,...points){
  const p=w.ps[i]
  for(const [x,z]of points){
@@ -109,6 +116,7 @@ test('One paddler on either side, drifting, opposing sticks and guide mode all r
 
 test('A first cast can pick up the fob without the clue and without spending or awarding fish',()=>{
  const w=dawn('dock')
+ bait(w,0)
  tick(w,1,tap);tick(w,35,hold);tick(w,80)
  assert.equal(w.journey.hooked,0)
  tick(w,330,hold)
@@ -127,6 +135,7 @@ test('Door first, two long casts, pickup fallback and an independent net route',
  const w=dawn('dock'),j=w.journey
  toDoor(w,1);tick(w,1,{},tap)
  assert.ok(j.clue&&!j.key)
+ bait(w,0)
  assert.equal(j.request,null)
  for(let i=0;i<2;i++){
   tick(w,1,tap);tick(w,90,hold);tick(w,78)
@@ -174,12 +183,14 @@ test('The two-player joke waits for the dock. The key, room, ending and dock rem
   assert.equal(j.stage,'pier')
   assert.ok(j.key&&w.ps.every(p=>!p.f))
  }
+ bait(w,0)
  tick(w,1,tap)
  assert.equal(w.ps[0].f.phase,'aim')
 })
 
 test('Using the landing net to help an angler takes priority over a nearby float',()=>{
  const w=dawn('dock')
+ bait(w,1)
  tick(w,1,{},tap);tick(w,21,{},hold);tick(w,280)
  assert.equal(w.ps[1].f.phase,'bite')
  tick(w,1,{},tap);tick(w,3,{net:true})

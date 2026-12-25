@@ -1,4 +1,4 @@
-# Wanapitei v0.5.0
+# Wanapitei v0.6.0
 
 **Mish ’n’ Cris Adventures II** · Down the river · A shared-screen camping trip for two
 
@@ -17,11 +17,16 @@ Choose **Our trip**. After the firepit view fades, walk toward the water just ri
 Choose **Our trip** with Enter or A after both controllers join. Either player can skip the three-second arrival. **Free fishing** (Q or RB from the title) retains the wooden dock, both tents and a lit fire.
 
 1. Open the camp list with **L** or **Y**. It leaves both players free to move and fish. Follow your own prompt near the sparkling gear.
-2. Hold the action button at each roll for 0.8 seconds. Either player can pitch both tents. Pick up the two wood bundles, one by the granite point and one past the chairs. Hold the action button for a second at the stone ring to strike the flint.
-3. Keep one fish, then tap the action button at the fire. Either camper can cook. One fish feeds both of you. You can catch it before you set up camp.
-4. When both tents are pitched and supper is served, invite your partner to sleep at either tent. The other player can finish a catch first. Press again on the **other seat** to accept. Cancel to stay a little longer. At first light choose **Explore**. Fish as long as you want or head for the orange boat.
+2. Hold **A** to unroll a tent, then at each of its two sparkling pegs. Either of you can finish a tent the other started. Approach the inner pegs from behind the tents if the chairs are in the way.
+3. Collect any three of the four pairs of stones. Look under the big pine, on the point, beside the pool and on the ledge past the pine. Each wood bundle adds two logs. Everything goes into one shared pack.
+4. At the marked pit, tap **A** to put down a single stone or log. Hold it to finish a layer together. Release between the stone ring, the log stack and the flint. Hold **A** again to light the fire.
+5. Open a white bait box with **A**. Each box starts with 12 worms. Each angler needs one on their hook. A cancelled cast keeps the worm. Once you land something, bait the hook again. The boxes travel with you. If you exhaust both, look underneath one to find another worm.
+6. Keep a fish and hold **A** at the fire to fry it. One fish feeds both of you. Try toasting two marshmallows at once. Nobody has to stop fishing to help with the tent or the cooking.
+7. With both tents secured and supper served, invite your partner to sleep at a tent. Use a fresh press on the other seat to accept. Cancel to stay a little longer. At first light choose **Explore**.
 
-**Trying this alone on a keyboard?** Mish starts at the water. Press X to aim, hold X for distance and release. While her line drifts, use WASD and F for Cris to work on camp. A bite will wait. After cooking, invite with F at a tent and accept with X.
+**Trying this alone on a keyboard?** Mish starts beside a bait box. Tap **X** for a worm. Hold **X** again for distance and release it to cast. While she waits for a bite, use **WASD** and **F** for Cris to set up camp. A bite will wait. After cooking, invite with **F** at a tent and accept with **X**.
+
+**Along the way.** Short conversations come and go while you play. They pause during bites and fights. Some memories depend on where you walk. A find on the line pauses both anglers until Mish presses **A** or **X** after the prompt. It never counts as food.
 
 ## Downriver
 
@@ -32,13 +37,15 @@ Choose **Our trip** with Enter or A after both controllers join. Either player c
 3. Take a moment together on the dock. You can fish here too. Check the door under the striped awning for a clue. Once you have the key, invite the other camper in and wait for a fresh press.
 4. Look around the room in any order. Meet at the box and take turns pressing the action button. The last scene waits for you. Afterward, you can fish again or go back inside to replay it.
 
+Try **View** or **I** at the dock for five views of the trailer. Walk left to the dartboard, hold **A** and release near the centre. Each player gets a separate sight and a best score for the session. Give the striped hammock a push. Inside, use the camera again to see the room, the window and the book on the low table.
+
 <details><summary>Stuck at the dock?</summary>
 
 From the outer boards, cast at the red float, then press the action button again. From Mish’s starting board a cast of about 4.5 m will do. You can also stand at the end of the dock and use the net (**Xbox X**, **C** for Mish or **R** for Cris). After two missed casts, cancel your line and press the action button to lift the float out at the end of the pier.
 
 </details>
 
-**Saving and continuing.** The first checkpoint is supper. The game then saves tent and fish changes and moves the checkpoint to the riverbank at dawn. Reload the same file or server address in the same browser profile and choose **Continue**. Later saves cover launch, docking, finding the key and entering the camper. Continuing during a ride starts it at launch. Continuing during the ending returns you inside so you can open the box again. Live rods, unfinished actions and invitations are cleared. Free fishing leaves this save alone.
+**Saving and continuing.** Progress saves after your first pickup or completed action. Tent stakes, individual placements, the two bait boxes, baited hooks and finished conversations persist. Unfinished holds start over. At dawn you resume by the river. Old v0.5 evening saves use the earlier camp controls. Reload the same file or server address in the same browser profile and choose **Continue**. Later saves cover launch, docking, finding the key and entering the camper. Continuing during a ride starts it at launch. Continuing during the ending returns you inside so you can open the box again. Live rods, unfinished actions and invitations are cleared. Free fishing leaves this save alone.
 
 To start over, choose **New trip** on the title or **Restart trip** from pause (**N** or **LB**). Confirm with Enter or A. Escape or B keeps the old trip. The game has one local save per browser storage area. Moving the file, changing ports or using a private window can make an earlier save unavailable. For a consistent address use `npm start` and [open the local game](http://127.0.0.1:4173/). If saving is unavailable a small notice appears and the game continues in memory.
 
@@ -94,7 +101,7 @@ On the trip, try the two tips of the point or the shaded pool. In Free fishing, 
 
 **Land.** If one person is free, stand near your partner and hold the net as the fish comes in. You can reach a fish sooner together. After the lift, choose to keep or release it. Both choices count toward your total. Take a kept fish to the fire for supper.
 
-**Other keys.** H opens the guide, M toggles the river, U swaps controllers in a menu, F2 shows performance stats.
+**Other keys.** H opens the guide, M toggles the river and effects, U swaps controllers in a menu, F2 shows performance stats.
 
 ## Troubleshooting
 
@@ -141,7 +148,12 @@ Open http://127.0.0.1:4174 and refresh after editing. The preview rebuilds in me
 | src/river/surface.ts and views.ts | Water strips, current and foam, in-game camera positions |
 | src/journey/route.ts and story.ts | Boat motion, invitations, dock puzzle and room interactions |
 | src/journey/ride.ts, water.ts and camper.ts | Playable travel scenes and animated water |
-| src/journey/ending.ts and token.ts | Last scene and public keepsake |
+| src/journey/ending.ts, compass.ts, token.ts and find.ts | Keepsakes and close-ups |
+| src/craft.ts and craftArt.ts | Shared supplies, stake and hearth progress, roasting |
+| src/tackle.ts and baitArt.ts | Boxes, hooks, catches and supply recovery |
+| src/chatter.ts and journey/lines.ts | Dialogue timing, locations and lines |
+| src/places/porch.ts, room.ts and journey/darts.ts | Camper details, illustrated book and darts |
+| src/foley.ts | Short sound cues under the river audio control |
 | src/checkpoint.ts | Validated local save, stable spawn and fallback when storage fails |
 | src/trip.ts | Pure camp rules and two-seat rest votes |
 | src/campArt.ts | Tent rolls, footprints, wood, firelight, skillet and plates |
@@ -162,7 +174,7 @@ Open http://127.0.0.1:4174 and refresh after editing. The preview rebuilds in me
 
 ### Local variation
 
-The normal build always bundles the public keepsake. For a custom copy, put a compatible replacement for `src/journey/token.ts` in the ignored `private/token.ts` and run `node build.mjs --personal`. Its output stays under `private/`. Keep that folder out of commits. Run `npm run build` to update the tracked release.
+The normal build always bundles the public keepsake. For a custom copy, supply compatible replacements for `src/journey/token.ts` and `src/journey/lines.ts` in the ignored `private/` folder as `token.ts` and `lines.ts` and run `node build.mjs --personal`. Its output stays under `private/`. Keep that folder out of commits. Run `npm run build` to update the tracked release.
 
 ### Model notes
 

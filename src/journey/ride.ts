@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Batch,flat,place,solid,v} from '../art.ts'
 import {head,jacket,limb,leg} from '../campers.ts'
 import {dice,setting,tree,twoSided,greens} from '../places/woods.ts'
+import {porch} from '../places/porch.ts'
 import {trailer} from '../places/camper.ts'
 import {slab} from '../river/stone.ts'
 import {channel} from './water.ts'
@@ -94,6 +95,7 @@ function riverBanks(scene:T.Scene){
  for(let i=0;i<68;i++)slab(end,-38+i*1.22,-150.94,1.3,1,.5+random()*.29,420+i)
  place(end,'dock',dock.x,.01,-148.62)
  const home=trailer()
+ home.add(porch())
  home.position.set(dock.x-2.06,.35,-157.9)
  for(const side of [-1,1]){
   const x=dock.x+side*.9
@@ -154,7 +156,7 @@ export function rideSet(){
  const spray=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xeeffff}),55)
  spray.frustumCulled=false;scene.add(spray)
  const tmp=new T.Object3D()
- return {scene,camera,update(b:Voyage,t:number,aspect:number){
+ return {scene,camera,heads:[v(0,0,0),v(0,0,0)],update(b:Voyage,t:number,aspect:number){
   const water=smooth(91,109,b.s),rapids=smooth(6,14,b.s)*(1-water)
   const u=river.uniforms
   u.time.value=t;u.aft.value.set(b.x,-b.s);u.turn.value=b.vx*.104
@@ -175,5 +177,7 @@ export function rideSet(){
   camera.position.set(b.x+4.7*castOff,8.23+5.2*widen-1.5*end+3.91*castOff,10.1-b.s+3.4*widen)
   camera.lookAt(x+4*castOff,.52,-b.s-2.67-1.69*widen)
   camera.fov=48*Math.max(1,Math.min(1.45,1.45/aspect));camera.aspect=aspect;camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  this.heads.forEach((p,i)=>boat.hull.localToWorld(p.set(i?.48:-.48,1.86,0)).project(camera))
  }}
 }

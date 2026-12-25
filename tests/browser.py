@@ -116,11 +116,15 @@ def drive():
             }
             window.work=n=>{pad(1,0);advance(n);pad(1);advance(1)}
         """)
-        assert step("""pad(0,0);work(1);pad(0);advance(1);pad(0,0);advance(39);pad(0);advance(1)
-                 walk(-4.68,-.68);work(1);walk(-4.68,-2.47);work(48)""",
-                    '[w.camp.wood,w.camp.tents]') == [[True,True],[True,False]]
-        assert step('walk(-4.68,-.68);walk(.28,-.68);walk(.28,-2.86);work(48)',
-                    '[w.camp.tents,w.ps[0].f.phase]') == [[True,True],'bite']
+        assert step('advance(150)', '!document.querySelector("#bubble").hidden && document.querySelector("#speaker").textContent==="Mish"')
+        assert step('pad(0,0);work(1);pad(0);advance(1)', '[w.tackle.state.boxes,w.tackle.state.bait,w.camp.wood]')==[[11,12],[True,False],[False,True]]
+        assert step("""pad(0,0);advance(39);pad(0);advance(1)
+                 walk(-4.68,-.68);work(1);work(1);walk(-4.68,-2.47);work(48);work(46)
+                 walk(-5.84,-2.57);walk(-5.84,-6.54);walk(-2.19,-6.62);walk(-2.32,-4.68);work(45)""",
+                    '[w.camp.wood,w.camp.tents,w.craft.state.pins]') == [[True,True],[True,False],3]
+        assert step("""walk(.28,-2.86);work(48);walk(-.74,-3.13);work(45);walk(1.42,-3.45);work(45)
+                    walk(1.42,-.68);walk(1.65,2.65);work(1);walk(1.34,-.57);walk(4.68,-.69);work(1)""",
+                    '[w.camp.tents,w.craft.gathered,w.ps[0].f.phase]') == [[True,True],6,'bite']
         # These are views of the playable world. A bite should still be waiting after all five.
         before_look=step('pad(1);pad(0,8)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]')
         assert page.locator('#sight').text_content() == 'At the firepit'
@@ -139,11 +143,17 @@ def drive():
         assert step('pad(1)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]') == before_look
         assert step('pad(0,1)', 'document.querySelector("#sights").hidden && w.ps[0].f.phase==="bite"')
         step('pad(0)')
-        assert step('walk(-.92,-1.76);pad(0,0);work(60)', 'w.camp.fireLit')
+        assert step('walk(-.92,-1.76);work(148);work(134)', '[w.craft.state.ring,w.craft.state.logs,w.camp.fireLit]')==[6,4,False]
+        assert step('pad(0,0);work(60)', 'w.camp.fireLit')
         assert step('advance(2000);pad(0)', 'w.ps[0].f.phase') == 'land'
-        assert step('pad(0,0);advance(1);pad(0);advance(1);work(1)',
+        assert step('pad(0,0);advance(1);pad(0);advance(1);work(118)',
                     '[w.camp.supper,w.cooked,w.stock]') == [True,1,0]
         assert page.evaluate('JSON.parse(localStorage.getItem("wanapitei.camp.v1")).spawn')=='hearth'
+        # A fresh worm, an independent second cast and a fresh confirmation after the close-up.
+        assert step('pad(0,0);advance(1);pad(0);advance(2);pad(0,0);advance(37);pad(0);advance(210)', 'w.ps[0].f.phase')=='bite'
+        assert step('pad(0,0);advance(450)', '[w.tackle.state.luck,w.cooked,w.stock,w.ps[0].caught]')==['show',1,0,1]
+        assert step('advance(7200);work(1)', 'w.tackle.showing&&!document.querySelector("#ending").hidden')
+        assert step('pad(0);advance(3);pad(0,0);advance(1);pad(0);advance(3)', 'w.tackle.state.luck')=='found'
         assert step('walk(.28,-2.86);work(1)','w.invited')
         assert 'wants to sleep' in page.locator('#notice').text_content()
         assert not step('pad(0,1)', 'w.invited')
@@ -152,7 +162,8 @@ def drive():
         assert step('advance(100)', 'w.shot') == 'dawn'
         assert page.locator('#sceneTitle').text_content() == 'Good morning'
         assert step('pad(1,0)', '[w.shot,w.camp.phase,w.ps[0].f]') == [None,'morning',None]
-        assert step('pad(1);pad(0,0)', 'w.ps[0].f.phase') == 'aim'
+        assert step('pad(1);pad(0,0)', 'w.tackle.state.bait[0]')
+        assert step('pad(0);advance(1);pad(0,0)', 'w.ps[0].f.phase') == 'aim'
         assert not errors and not remote, (errors,remote)
         print('Trip passed. Two virtual pads from spawn through a catch, supper, two invitations, dawn and a fresh rod.')
         # Reload the actual saved game from the same offline URL.
@@ -175,6 +186,8 @@ def drive():
         assert step('pad(0,9)', 'wan.mode==="pause"&&!document.querySelector("#quick").hidden')
         assert step('pad(0,6)', 'wan.mode==="play"&&w.journey.boat.assist')
         assert step('pad(0);advance(2200)','[w.journey.stage,w.ps[0].f]')==['pier',None]
+        assert step('pad(0,8)', 'document.querySelector("#sight").textContent')=='Under the pines'
+        step('pad(0);draw();pad(0,1);draw();pad(0)')
         assert step('advance(680)','w.journey.line').endswith('Be right there, darling!')
         assert step('pad(0,0);advance(36);pad(0);advance(55)','w.journey.hooked')==0
         assert step('pad(0,0)','w.journey.key')
@@ -185,7 +198,8 @@ def drive():
         assert step('pad(1,0);advance(300)', 'w.journey.stage==="gift"&&!document.querySelector("#ending").hidden')
         assert step('advance(7200)', 'w.journey.stage')=='gift'
         assert step('pad(0);advance(2);pad(0,0)', '[w.journey.stage,w.journey.key,w.ps[0].f]')==['pier',True,None]
-        assert step('pad(0);advance(2);pad(0,0)', 'w.ps[0].f.phase')=='aim'
+        assert step('pad(0);advance(2)', 'w.tackle.state.bait[0]')  # Retrieving the key left the worm on the hook.
+        assert step('pad(0,0)', 'w.ps[0].f.phase')=='aim'
         assert not errors and not remote,(errors,remote)
         print('Trip continued through boarding, paddling, assist, the dock, key cast, entry, shared ending and more fishing.')
         page.evaluate('save=>localStorage.setItem("wanapitei.camp.v1",save)', morning)
@@ -235,6 +249,8 @@ def drive():
         page.wait_for_function("document.querySelector('#sight').textContent==='Camp from above'")
         page.keyboard.press('i')
         page.wait_for_selector('#hud',state='visible')
+        page.keyboard.press('x')
+        page.wait_for_function("document.querySelector('#keys0').textContent.includes('baited')")
         page.keyboard.press('x')
         page.wait_for_function("document.querySelector('#act0').textContent.includes('Hold')&&document.querySelector('#meter0').hidden===false")
         page.keyboard.down('x')

@@ -28,6 +28,8 @@ test('Companion cues are detached from players and absent in free fishing and cu
   const tap={...empty(),pressed:true,act:true}
   w.step([tap,empty()])
   w.step([tap,empty()])
+  assert.equal(w.tackle.state.bait[0],true)
+  w.step([empty(),empty()]);w.step([tap,empty()])
   const a=catFrame(w)
   assert.equal(a.campers[0].rod,'aim')
   assert.equal(a.campers[1].rod,null)

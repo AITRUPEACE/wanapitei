@@ -9,7 +9,7 @@ function step(w,n=1,first={},second={}){
 }
 function evening(){
  const w=new World()
- w.startTrip()
+ w.startTrip(false) // v0.5 save compatibility
  step(w,1,tap)
  assert.equal(w.shot,null)
  return w
@@ -61,6 +61,8 @@ test('Trip opening can play or skip. Free fishing keeps its original fire and no
  assert.equal(trip.shot,null)
  assert.equal(trip.time,0)
  assert.deepEqual(trip.ps,skipped.ps)
+ assert.equal(task(trip),'worm')
+ step(trip,1,tap);step(trip)
  assert.equal(task(trip),'water')
  assert.equal(task(trip,1),'collect')
 })

@@ -1,25 +1,25 @@
-import * as T from 'three'
-import {Batch,flat} from '../art.ts'
+import type * as T from 'three'
+import {Batch,flat,v} from '../art.ts'
+export {token,closing} from './compass.ts'
 
-export const closing=['From the river to the stars','Mish & Cris','Here’s to the next adventure.']
-export function token(group:T.Group){
- const b=new Batch(),face=new Batch()
- // An enamel pocket compass, with the same star as the lid.
- b.cyl(0,.152,0,.717,.689,.156,0x9a562d,48)
- b.cyl(0,.24,0,.72,.72,.059,0xf7bd5f,48)
- b.cyl(0,.272,0,.642,.642,.027,0x173f46,48)
- for(let i=0;i<32;i++){
-  const a=i*Math.PI/16
-  face.box(.54*Math.sin(a),.29,.54*Math.cos(a),.019,.016,i%4?.04:.112,0xffebbd,a)
+export function worn(){
+ const b=new Batch()
+ for(let i=0;i<5;i++)b.oval(0,0,0,.022,.013,.065,0xffcf5f,i*Math.PI/5)
+ return b.mesh(flat,false)
+}
+
+export const findWords=['Something sparkles on the line…','A little wishing star','Mish, make a wish.']
+export function riverToken(group:T.Group){
+ const b=new Batch(),star=new Batch()
+ const point=(j:number,r:number,z:number)=>v(r*Math.sin(j*Math.PI/5),r*Math.cos(j*Math.PI/5),z)
+ const glints:number[][]=[]
+ for(let i=0;i<10;i++){
+  const p=point(i,i%2?.39:.824,0),q=point(i+1,i%2?.824:.39,0)
+  star.tri(p.toArray(),q.toArray(),[0,0,.21],i%2?0xffbb53:0xffea8a)
+  b.bar(p,q,.024,0xc78934)
+  if(i%2===0)glints.push(p.toArray())
  }
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4+.234
-  const tip=[.48*Math.sin(a),.298,.48*Math.cos(a)]
-  const at=(t:number)=>[.099*Math.sin(t),.298,.099*Math.cos(t)]
-  face.tri([0,.298,0],tip,at(a+.796),i===4?0xff6634:0xffe7a4)
-  face.tri([0,.298,0],tip,at(a-.796),i===4?0xcf3025:0xe59f5a)
- }
- b.oval(0,.304,0,.059,.047,.059,0xffc762)
- group.add(b.mesh(),face.mesh(flat,false))
- return {glints:[[.55,.31,-.38],[-.69,.31,.16],[0,.341,0]]}
+ b.oval(0,0,.222,.173,.166,.113,0x4eb8ab)
+ group.add(b.mesh(),star.mesh(flat,false))
+ return {glints,top:.824}
 }

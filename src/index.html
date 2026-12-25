@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wanapitei v0.5.0 • Mish ’n’ Cris Adventures</title>
+<title>Wanapitei v0.6.0 • Mish ’n’ Cris Adventures</title>
 <style>STYLE_INJECT</style></head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -28,6 +28,7 @@
  <div id="leg"><svg><use href="#pines"/></svg><span id="waters"></span></div>
  <div id="steering"><span id="course"></span><div id="distance"><i></i></div><small id="paddle"></small></div>
 </section>
+<div id="bubble" hidden role="status"><b id="speaker"></b><span id="words"></span></div>
 <section id="ending" hidden>
  <div id="message"><div id="line1End"></div><strong id="line2End"></strong><div id="line3End"></div></div>
  <button id="return"></button>
@@ -57,7 +58,7 @@
  </div>
  <div id="help" hidden>
   <h2>At the river</h2>
-  <p>Visit the river views with I or View. At dawn, head right for the boat. Each camper presses A by the boat. Steer together or drift. Hold A to paddle.</p>
+  <p>Visit the scenic views with I or View. At dawn, head right for the boat. Each camper presses A by the boat. Steer together or drift. Hold A to paddle.</p>
   <table><thead><tr><th>Action</th><th>Xbox</th><th>Mish</th><th>Cris</th></tr></thead>
   <tbody><tr><td>Walk / aim / rod</td><td>Left stick</td><td>Arrows</td><td>WASD</td></tr>
   <tr><td>Work / cast / reel</td><td>A</td><td>X</td><td>F</td></tr>
@@ -66,7 +67,7 @@
   <tr><td>Run</td><td>RB</td><td>/</td><td>Shift</td></tr>
   <tr><td>Camp list</td><td>Y</td><td colspan="2">L</td></tr>
   <tr><td>Pause</td><td>Menu</td><td colspan="2">Escape</td></tr></tbody></table>
-  <p><b>Camp.</b> Hold A at a tent roll. Tap A to gather each wood bundle. Hold A at the stones to light the fire. Cook one kept fish and visit a tent to invite your partner to sleep.</p>
+  <p><b>Camp.</b> Hold A to unroll a tent and again at each glowing stake. Take a worm from a white foam box before you fish. Collect three pairs of stones and two wood bundles. At the firepit, tap A for one piece or hold to build a layer. Hold again to strike flint, then cook a kept fish. Toast marshmallows or visit a tent to sleep.</p>
   <p><b>Cast.</b> Tap A to aim with the left stick. Hold A for distance, then release. Tap A at the big splash to hook.</p>
   <p><b>Fight.</b> Follow the arrow with the stick. Hold A to reel. If tension turns red, release A and lower the rod. Lift between runs.</p>
   <p><b>Land.</b> Keep with A or release with B. On keyboard, use X for Mish and F for Cris in place of A.</p>
@@ -92,7 +93,7 @@
  <button id="closeView">Back · I</button>
 </div>
 <div id="tools" hidden>
- <button id="look" hidden aria-label="Look around camp" title="Look around camp (I / View)"><svg viewBox="0 0 28 24"><path d="M2 7h6l2-3h8l2 3h6v14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="14" r="4.7" stroke="currentColor" fill="none" stroke-width="2"/></svg></button>
+ <button id="look" hidden aria-label="Look around" title="Look around (I / View)"><svg viewBox="0 0 28 24"><path d="M2 7h6l2-3h8l2 3h6v14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="14" r="4.7" stroke="currentColor" fill="none" stroke-width="2"/></svg></button>
  <button id="sound" title="Toggle river ambience (M)" aria-label="Toggle river ambience" class="muted"><svg><use href="#volume"/></svg></button>
  <button id="fullscreen" title="Full screen (V)" aria-label="Toggle full screen"><svg><use href="#full"/></svg></button>
  <button id="pauseGame" title="Pause (Escape)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
