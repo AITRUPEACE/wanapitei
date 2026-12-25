@@ -1,8 +1,23 @@
-# Wanapitei v0.2
+# Wanapitei v0.2.1
 
-Mish ’n’ Cris Adventures II · Local couch co-op for two
+**Mish ’n’ Cris Adventures II** · A shared-screen fishing trip for two
 
-Open **Wanapitei-v0.2.html** in Chrome. The one file contains the game, Three.js, the camp, equipment, fonts and river ambience. It works offline. The rest of this kit is for development.
+[Download the offline game](https://github.com/AITRUPEACE/wanapitei/raw/refs/heads/main/Wanapitei.html) · [Product requirements](PRD.md) · [Claude Code handoff](CLAUDE.md) · [Original v0.2](Wanapitei-v0.2.html)
+
+Save **Wanapitei.html** and open the downloaded file in Chrome. On GitHub, use the file's **Download raw file** button if needed. The game includes Three.js, the camp, equipment, fonts and river ambience. One file is enough to play offline. Source and assets live separately in this repo.
+
+### New in this version
+
+Mish and Cris have rounder faces, soft jackets, boots and distinct silhouettes. The current fishing world and rod mechanics carry over from v0.2.
+
+Select **Our places** at the title or pause screen to see the ring of stones above the rapids, follow the little boat into the lake and look around the striped camper. These scenes are rendered live. Drag to orbit or scroll to zoom. Either pauses the shot. The 26-second tour is separate from the playable fishing area. Boat steering, pitching tents, the camper puzzle and the ending are planned in the PRD.
+
+| Preview action | Keyboard | Joined Xbox pad |
+| --- | --- | --- |
+| Open | T | View |
+| Pause, play or replay | Space | A |
+| Change place | Left or right arrow | D-pad left or right |
+| Return | Escape | B |
 
 ## On the TV
 
@@ -52,25 +67,30 @@ The end of the dock has the widest arc. The campsite bank also works. Gold marks
 
 ## Develop
 
-Use Node 24 for the TypeScript tests. The kit has the lockfile and the generated HTML. Run these commands in the extracted folder to rebuild.
+Use Node 24. Clone the repo, then install from the lockfile and rebuild.
 
 ~~~sh
+git clone https://github.com/AITRUPEACE/wanapitei.git
+cd wanapitei
 npm ci
 npm run check
 npm test
 npm run build
 ~~~
 
-The build embeds the GLBs, fonts, ambience and licenses. It emits a single HTML file and uses no CDN. `npm start` serves the last build from the local loopback address above.
+The esbuild script compiles the TypeScript with Three.js. It embeds ten GLBs, two fonts, river ambience and license text, then writes Wanapitei.html. Camera positions, targets, durations and captions are data. The renderer moves through the 3D sets without loading video. There is no CDN. `npm start` serves the last build from the local loopback address above.
 
 | Source | What to change |
 | --- | --- |
 | src/feel.ts | Cast limits, hold time, bite timing, fish profiles, rod response, pressure, stamina and drag |
 | src/sim.ts | Bank, pier, rock coordinates, casting sectors, steering, two-player movement, camera bounds, catches and supper |
-| src/people.ts | Characters, segmented rods, line sag, projectile arc, landing rings, splashes and fish |
+| src/campers.ts | Rounded faces, hair, glasses, clothes and animated part pivots |
+| src/people.ts | Character motion, segmented rods, line sag, projectile arc, landing rings, splashes and fish |
 | src/input.ts | Independent controller seats, stick dead zone, keyboard lanes and button edges |
 | src/scene.ts | Camera easing, screen margins, lighting and resolution presets |
 | src/art.ts | Placeholder props, ground, foliage, water shader and fire |
+| src/places/timeline.ts and show.ts | Camera paths, chapter timing, pause, scrub and inspection |
+| src/places/river.ts, lake.ts, camper.ts and woods.ts | River vignette, route miniature, travel trailer and forest geometry |
 | src/main.ts | Menus, input polling, pause, HUD and render loop |
 | src/index.html and src/theme.css | Controller guide, labels and TV layout |
 
@@ -80,19 +100,19 @@ The simulation steps at 60 Hz. A cast locks its bearing and range on release. Wa
 
 The game simulates the feel of fishing. It skips line breaks, lure inventory, snags and line collisions between players. The two campers can cross their casts freely. Pausing or losing a controller during the wind-up returns the rod to aim, so returning to the game cannot launch a surprise cast.
 
-When the real map arrives, start with the bank shape, dock, moored boat and rocks. The bank profile also appears in the water shader in src/art.ts. Update them together. The current casting sector checks both the bank and obstructions. Rerun the water sweep after changing those coordinates.
+To move the playable map toward the river study, start with the bank shape, moored boat and rocks. Keep the original dock available in free fishing. The bank profile also appears in the water shader in src/art.ts. Update them together. The current casting sector checks both the bank and obstructions. Rerun the water sweep after changing those coordinates.
 
 ### Verification
 
-The 22 Node tests cover simultaneous casts, a quick tap versus a long hold, independent headings, drift, hook timing, countersteering, tension, lift, drag, landing, partner nets, cancellation, controller reassignment, camera bounds and fixed-step consistency. They include 40 scripted catches with a 350 ms reaction delay and a sweep of 1,321 fishing positions on this map.
+The 25 Node tests cover simultaneous casts, a quick tap versus a long hold, independent headings, drift, hook timing, countersteering, tension, lift, drag, landing, partner nets, cancellation, controller reassignment, camera bounds and fixed-step consistency. They include 40 scripted catches with a 350 ms reaction delay and a sweep of 1,321 fishing positions on this map. They also check the new camper rigs, trailer orientation and preview boundaries.
 
-With Python Playwright and its Chromium browser available, the optional test below checks WebGL rendering, two virtual Xbox controllers, opening the guide, movement, unplugging one pad during a wind-up, rejoining, different release times, opposite rod inputs, two catches and pausing. It advances some simulation ticks directly.
+With Python Playwright and its Chromium browser available, the optional test below checks WebGL rendering, two virtual Xbox controllers, opening the guide, movement, unplugging one pad during a wind-up, rejoining, different release times, opposite rod inputs, two catches, pausing, scene selection, replay and resuming from the preview. It advances some simulation ticks directly.
 
 ~~~sh
 node build.mjs --test
 python3 tests/browser.py
 ~~~
 
-Only the test build exposes runtime state. The regular standalone file was separately exercised in Chromium with keyboard inputs. The browser checks use software rendering and simulated pads. Actual Bluetooth, TV timing and the Mac GPU need a check on your setup.
+Use CHROMIUM_PATH to select a specific executable when needed. Only the test build exposes runtime state. The regular standalone file was separately exercised in Chromium with keyboard inputs. The browser checks use software rendering and simulated pads. Actual Bluetooth, TV timing and the Mac GPU need a check on your setup.
 
 The original camp props and river ambience come from the earlier Wanapitei project. See the included Three.js, Nunito and Fraunces license files.

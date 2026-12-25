@@ -2,91 +2,7 @@ import {aiming,range,WARN} from './feel.ts'
 import * as T from 'three'
 import {Batch,v,flat} from './art.ts'
 import {type Angler,ground,floatPose,mix,clamp,CY,SY,SP,CP} from './sim.ts'
-const ox=0x251c27,skin=0xffb67c,boots=0x442d30,red=0xd73e20,blue=0x10758a
-function limb(id:number,side:number){
- const b=new Batch(),coat=id?blue:red
- b.box(0,-.148,0,.171,.305,.205,coat)
- b.box(0,-.295,0,.182,.085,.21,id?0x0b4859:0x952a1c)
- b.box(0,-.393,.014,.15,.146,.162,skin)
- const m=b.mesh();m.position.set(side*.306,.964,0);return m
-}
-function leg(id:number,side:number){
- const b=new Batch().box(0,-.15,0,.209,.34,.233,id?0x384451:0x34475f)
- b.box(0,-.31,0,.22,.124,.247,0x874d31).box(0,-.405,.046,.235,.154,.341,boots)
- b.box(0,-.472,.043,.239,.057,.345,ox)
- b.box(0,-.331,.131,.147,.038,.07,0xe29c51)
- const m=b.mesh();m.position.set(.131*side,.515,0);return m
-}
-function head(id:number){
- const hair=id?0x442022:0x361e25
- const b=new Batch()
- b.box(0,.026,0,.59,.497,.512,skin)
- b.box(0,-.166,.016,.486,.175,.466,skin)
- b.box(0,-.049,.282,.078,.071,.086,0xf09458)
- for (const side of [-1,1]){
-  b.box(.306*side,-.025,0,.091,.134,.146,skin)
-  b.box(side*.139,.022,.262,.062,.091,.036,0x241923)
-  b.box(side*.134,.046,.285,.024,.026,.008,0xffeee0)
-  b.box(side*.145,.101,.262,.107,.024,.023,hair)
-  b.box(side*.213,-.076,.262,.085,.034,.015,0xf58259)
- }
- b.box(0,-.137,.262,.095,.023,.014,0x752f28)
- if(id){
-  // Cris, brown fringe, glasses, knit cap and beard.
-  b.box(0,.252,-.044,.665,.308,.626,hair)
-  for(const k of [-1,1]){
-   b.box(.297*k,.12,-.108,.07,.291,.386,hair)
-   b.box(.258*k,-.152,.18,.075,.17,.175,0x693627)
-   b.box(.182*k,-.21,.237,.136,.11,.078,0x743e2a)
-   for(const i of [-1,1]){
-    b.box(k*.14,.02+i*.089,.291,.235,.024,.035,ox)
-    b.box(k*(.14+i*.108),.02,.29,.024,.175,.037,ox)
-   }
-   b.box(k*.284,.037,.135,.026,.027,.306,ox)
-  }
-  b.box(0,.042,.304,.09,.024,.018,ox).box(0,-.238,.22,.386,.098,.117,hair)
-  b.box(0,.28,-.015,.715,.141,.687,0x174152)
-  b.box(0,.39,-.045,.646,.12,.602,0x256777)
-  b.box(0,.472,-.065,.518,.08,.483,0x226577)
-  b.box(.165,.294,.338,.12,.084,.02,0xffc24d)
-  b.box(-.15,.189,.233,.178,.125,.1,hair,0,0,.2)
- }else{
-  b.box(0,.254,-.03,.675,.24,.625,hair)
-  b.box(0,-.05,-.236,.74,.777,.292,hair)
-  for(const k of [-1,1]){
-   b.box(.322*k,.058,.012,.144,.507,.48,hair)
-   b.box(.349*k,-.252,-.075,.178,.514,.391,0x4b2424,0,.08,k*.09)
-   b.box(.327*k,-.456,-.157,.19,.263,.274,hair)
-   b.box(.28*k,.08,.226,.109,.242,.133,hair)
-   b.box(.196*k,.169,.266,.161,.139,.086,0x442124,0,0,k*-.32)
-   b.box(.299*k,-.169,.219,.057,.079,.051,0xffc650)
-  }
-  b.box(-.065,.201,.274,.228,.077,.103,hair)
-  b.box(0,.323,-.043,.736,.128,.702,0xf8a630)
-  b.box(0,.425,-.04,.662,.109,.62,0xe27624)
-  b.box(0,.493,-.067,.536,.074,.532,0xf68b2a)
-  b.oval(0,.589,-.087,.115,.12,.114,0xffcd62)
- }
- const m=b.mesh();m.position.set(0,1.251,0);return m
-}
-function jacket(id:number){
- const b=new Batch(),c=id?blue:red
- b.box(0,.746,0,.532,.486,.341,c)
- b.box(0,.558,0,.562,.133,.38,id?0x114957:0x9c3525)
- b.box(0,.97,.01,.514,.141,.34,c)
- b.box(0,.8,.181,.033,.421,.022,0xffcd74)
- b.box(0,1.029,.019,.55,.119,.399,id?0xd17b29:0xffce63)
- b.box(.115,.959,.205,.118,.243,.077,id?0xd17b29:0xffce63,0,0,.176)
- for(const k of [-1,1]){
-  b.box(k*.196,.872,.177,.056,.355,.043,0x57392b)
-  b.box(k*.196,.803,.2,.061,.049,.021,0xdab060)
-  b.box(k*.125,.658,.19,.14,.093,.025,id?0x075565:0x9d361f)
- }
- b.box(0,.753,-.26,.416,.437,.245,id?0xa66335:0x497666)
- b.box(0,.823,-.374,.403,.178,.069,id?0xcb8b44:0x5b9986)
- b.box(0,.745,-.417,.074,.086,.031,0xffb140)
- return b.mesh()
-}
+import {head,jacket,limb,leg} from './campers.ts'
 function makeFish(species:number){
  const [back,side,belly,spots,fin]=[
   [0x5f7850,0xe7ac45,0xffdb82,0x41532d,0xf56824],
@@ -220,14 +136,14 @@ export function playerView(scene:T.Scene,id:number){
   body.rotation.x=f&&!done?.105-load*.20-wind*.23-lift*.09-.12*strike:moving*.066
   body.rotation.z=-pull*.103
   face.rotation.y=.059*Math.sin(t*1.49+id*2)+pull*.23
-  face.rotation.x=f&&!done?.18:Math.sin(t*1.87)*.032
+  face.rotation.x=f&&!done?.071:-.13+Math.sin(t*1.87)*.032
   for(const i of [0,1]){
    const d=i*2-1
    arms[i].rotation.x=done?-2.44:f?-1.29-load*.45-lift*.34-wind*.74-strike*.31+(reel&&f.reeling&&i!==id?.25*Math.sin(t*17):0):p.help?-1.07:d*stride*.59
    arms[i].rotation.z=f?-d*(.31-.43*wind)+pull*.25:d*.082
    legs[i].rotation.x=-d*stride*.57
   }
-  anchor.set(x,y+2.01+body.position.y,z)
+  anchor.set(x,y+2.103+body.position.y,z)
   pole.base.visible=!!f&&!done
   for(const obj of [string.mesh,bob,water,aim,bull,wake,dots.mesh,drops.mesh])obj.visible=false
   net.visible=p.help

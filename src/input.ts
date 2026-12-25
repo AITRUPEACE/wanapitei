@@ -33,7 +33,7 @@ export class Devices {
  scan(list:readonly (Pad|null)[]){
   const pads=list.filter((d):d is Pad=>!!d&&d.connected)
   const live=new Set(pads.map(p=>p.index))
-  let lost=-1,menu=false,ok=false,swap=false,help=false,back=false,joined=false
+  let lost=-1,menu=false,ok=false,swap=false,help=false,back=false,joined=false,view=false,skip=0
   for(const k of this.states.keys())if(!live.has(k)){
     const old=this.disconnect(k);if(old!==-1)lost=old
   }
@@ -59,6 +59,8 @@ export class Devices {
    if(!keys[0])this.muted.delete(ix)
    if(isNew){if(keys[0])this.muted.add(ix);continue}
    c.act=!!keys[0]&&!this.muted.has(ix);c.pressed=!!tap(0)&&!this.muted.has(ix);c.cancel=!!tap(1);c.net=!!keys[2];c.run=!!keys[5]
+   if(tap(8))view=true
+   if(tap(14)||tap(15))skip=tap(14)?-1:1
    if(tap(9))menu=true
    if(tap(0))ok=true
    if(tap(3))swap=true
@@ -73,7 +75,7 @@ export class Devices {
    c.act||=h(4);c.pressed||=p(4)||old.pressed;c.cancel||=p(5)||old.cancel;c.net||=h(6);c.run||=h(7)
   }
   this.tapped.clear();this.edges=arr
-  return {lost,menu,ok,swap,help,back,joined}
+  return {lost,menu,ok,swap,help,back,joined,view,skip}
  }
  consume(){
   for(const c of this.edges)c.pressed=c.cancel=false

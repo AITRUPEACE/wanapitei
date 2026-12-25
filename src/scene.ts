@@ -63,5 +63,5 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   return {heads:characters.map(ch=>screen(ch.anchor)),floats:characters.map(ch=>screen(ch.floatAnchor)),
     height:h,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
  }
- return {draw,resize}
+ return {draw,resize,renderer:r}
 }

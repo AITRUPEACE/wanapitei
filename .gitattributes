@@ -1,0 +1,2 @@
+# Generated downloads include embedded assets and third-party shader strings.
+/Wanapitei*.html -text -diff linguist-generated=true

@@ -1,3 +1,4 @@
+import {createShow} from './places/show.ts'
 import {Devices,deviceKeys} from './input.ts'
 import {World,species,canNet,waterHere,actionHere,clamp} from './sim.ts'
 import {fixedLoop,aiming,cue,range,WARN} from './feel.ts'
@@ -15,17 +16,20 @@ function startSound(){
 }
 function audioToggle(){sound=lake.paused;if(sound)startSound();else{lake.pause();$('sound').classList.add('muted')}}
 function fullscreen(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
+let show:ReturnType<typeof createShow>
 let quality=1,statsOn=false,boot=false,mode:'title'|'play'|'pause'='title',guide=false
 let fromHelp=false,snap=false,lost='',ticks=0,elapsed=0,frames=0,avg=0,last=0
 let resize:(q?:number)=>void=()=>{}
 const clock=fixedLoop(()=>{world.step(devices.edges);devices.consume();ticks++})
 function menuUI(){
+ if(show?.active)return
  $('panel').hidden=mode==='play';$('menu').hidden=guide;$('help').hidden=!guide
  $('hud').hidden=mode!=='play';$('pauseGame').hidden=mode!=='play'
  txt('title',mode==='title'?'Wanapitei':'Paused')
- txt('subtitle',mode==='title'?'A fishing trip for two  ·  v0.2':'Take your time')
+ txt('subtitle',mode==='title'?'A fishing trip for two  ·  v0.2.1':'Take your time')
  txt('resolution',['Pixel','Classic','Sharp'][quality])
  const padCount=devices.slots.filter(k=>k!==null).length
+ txt('places','▶   Our places  ·  26 sec   '+(padCount?'  View':'  T'))
  html('start',(mode==='title'?'Head to camp':'Resume')+' <span>'+(padCount===2?'A':padCount===1?'Menu':'Enter')+'</span>')
  html('guide','Controls <span>'+(padCount?'X':'H')+'</span>')
  $('swap').hidden=padCount===0
@@ -75,6 +79,13 @@ const gameKeys=new Set(deviceKeys.flat())
 addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return
  const k=e.code
+ if(show?.active&&k!=='KeyM'&&k!=='KeyV'){
+  if(k==='Tab'||e.target instanceof HTMLButtonElement&&k==='Enter')return
+  e.preventDefault()
+  if(!e.repeat)show.key(k)
+  return
+ }
+ if(k==='KeyT'&&boot&&mode!=='play'&&!guide&&!e.repeat){startSound();show.open();return}
  if(!gameKeys.has(k)&&!['Enter','Space','Escape','KeyM','KeyV','KeyH','KeyU','F2','KeyP','Digit1','Digit2','Digit3'].includes(k))return
  if((k==='Space'||k==='Enter')&&document.activeElement instanceof HTMLButtonElement&&document.activeElement.matches(':focus-visible'))return
  e.preventDefault()
@@ -94,6 +105,7 @@ addEventListener('keyup',e=>devices.held.delete(e.code))
 addEventListener('pointerdown',e=>{if(!(e.target as Element).closest('#sound'))startSound()})
 addEventListener('pointerup',()=>{if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur()})
 function suspend(){
+ if(show?.active)show.stop()
  devices.clear();if(mode==='play')change('pause')
  if(document.hidden){lake.pause();$('sound').classList.add('muted')}
 }
@@ -109,9 +121,17 @@ addEventListener('gamepaddisconnected',e=>dropped(devices.disconnect(e.gamepad.i
 function poll(){
  let gamepads:ReturnType<Navigator['getGamepads']>=[]
  try{gamepads=navigator.getGamepads()}catch{devices.apiError=true}
- const {menu,ok,swap:flip,lost:i,joined,help,back}=devices.scan(gamepads)
+ const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip}=devices.scan(gamepads)
  if(i>=0){dropped(i);return}
  if(joined)lost=''
+ if(show?.active){
+  if(back||view)show.exit()
+  else if(ok||menu)show.play()
+  else if(skip)show.next(skip)
+  devices.consume()
+  return
+ }
+ if(boot&&view&&mode!=='play'&&!guide){show.open();return}
  if(guide){
   if(menu||back||help)controls()
  }else if(mode==='play'){
@@ -201,19 +221,22 @@ async function launch(){
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();$('load').hidden=false;txt('status','Graphics paused. Waiting for Chrome to restore the scene.')})
  canvas.addEventListener('webglcontextrestored',()=>{$('load').hidden=true;snap=true})
  const view=await makeView(canvas,world)
+ show=createShow(view.renderer,()=>{devices.clear();snap=true;clock(0,true);$('stats').hidden=!statsOn;menuUI()})
+ $('places').onclick=()=>{startSound();show.open()}
  resize=view.resize
  addEventListener('resize',()=>{resize();snap=true})
  let ambient=0
  function loop(ms:number){
   const t=ms/1000,dt=last?clamp(t-last,.00001,.12):1/60;last=t
   poll()
+  if(show.active){show.draw(dt);requestAnimationFrame(loop);return}
   const playing=mode==='play'
   const {alpha}=clock(t,!playing)
   if(mode!=='pause')ambient+=dt
   const out=view.draw(dt,ambient,playing?alpha:1,mode==='title',snap)
   snap=false
   if(playing)paintHUD(out)
-  if(__TEST__)(globalThis as any).wan={world,devices,mode,out,guide,ticks}
+  if(__TEST__)(globalThis as any).wan={world,devices,mode,out,guide,ticks,shot:show.seek}
   elapsed+=dt;frames++
   if(elapsed>.5){
    avg=Math.round(frames/elapsed)
