@@ -6,6 +6,10 @@ import {campGear} from './campArt.ts'
 import {eveningView} from './eveningView.ts'
 import {riverCut} from './arrival.ts'
 import {companion} from './companion.ts'
+import {rideSet} from './journey/ride.ts'
+import {beacon,landing,interior} from './journey/camper.ts'
+import {closeUp} from './journey/ending.ts'
+import type {Stage} from './journey/story.ts'
 import {playerView} from './people.ts'
 
 export async function makeView(canvas:HTMLCanvasElement,world:World){
@@ -30,6 +34,10 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
  scene.add(actors,catRoot)
  const drawCat=companion(catRoot,world)
  const characters=[playerView(actors,0),playerView(actors,1)]
+ const marker=beacon()
+ marker.visible=false;scene.add(marker)
+ let ride:ReturnType<typeof rideSet>,pier:ReturnType<typeof landing>,room:ReturnType<typeof interior>,end:ReturnType<typeof closeUp>
+ let prevStage:Stage='bank'
  let previousShot:T.Scene|null=null
  let width=1,height=1,aspect=1,quality=1
  const resize=(q=quality)=>{
@@ -46,13 +54,44 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   return {x:(p.x+1)*width*.5,y:(1-p.y)*height*.5}
  }
  const draw=(dt:number,t:number,alpha:number,title:boolean,snap=false,photo=-1)=>{
+  const j=world.journey,stage=j.stage
+  if(stage!==prevStage){
+   prevStage=stage;snap=true;r.shadowMap.needsUpdate=true
+  }
+  if(stage==='ride'||stage==='gift'){
+   if(stage==='ride'){
+    ride??=rideSet()
+    ride.update(j.boat,world.time,aspect)
+    r.render(ride.scene,ride.camera)
+   }else{
+    end??=closeUp()
+    end.update(j.age/60,aspect)
+    r.render(end.scene,end.camera)
+   }
+   return {heads:[],floats:[],height:0,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
+  }
   const trip=title||!!world.camp
-  environment(t,trip,photo===0||world.shot==='arrival'&&world.shotTick<riverCut)
-  drawCat()
-  const changed=gear(t)
-  const shot=shots.frame(aspect)
+  const atCamp=stage==='bank'
+  let current=scene
+  if(stage==='pier'){
+   pier??=landing()
+   current=pier.scene
+   pier.update(t,j.key,Math.min(...world.ps.map(p=>Math.hypot(p.x,p.z+5.47))))
+  }else if(stage==='room'){
+   room??=interior()
+   current=room.scene;room.update(t)
+  }
+  if(actors.parent!==current)current.add(actors)
+  marker.visible=world.camp?.phase==='morning'&&atCamp&&photo<0&&!world.shot
+  marker.position.set(9.14,1.43+.12*Math.sin(t*4),1.15)
+  if(atCamp){
+   environment(t,trip,photo===0||world.shot==='arrival'&&world.shotTick<riverCut)
+   drawCat()
+  }
+  const changed=atCamp&&gear(t)
+  const shot=atCamp?shots.frame(aspect):null
   const vista=photo>=0||!!shot&&world.shot==='arrival'
-  const interlude=river(t,trip,vista,photo,aspect)??shot
+  const interlude=atCamp?river(t,trip,vista,photo,aspect)??shot:null
   if(changed||previousShot!==(interlude?.scene??null))r.shadowMap.needsUpdate=true
   previousShot=interlude?.scene??null
   actors.visible=world.shot!=='sleep'&&(!vista||photo===1||photo===2||photo===4)
@@ -61,7 +100,12 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   const front=title&&aspect>1.15
   const arrival=world.shot==='arrival'?clamp((shotTicks.arrival-world.shotTick)/(shotTicks.arrival-riverCut),0,1):0
   const campOffset=world.camp&&!world.ps.some(p=>p.f)?.51:0
-  const uh=front?-2.95:box.u,vh=front?-1.50:box.v-arrival*.54-campOffset,hh=front?11.43:box.view+arrival*2.7+(trip?.79:0)
+  let uh=front?-2.95:box.u,vh=front?-1.50:box.v-arrival*.54-campOffset,hh=front?11.43:box.view+arrival*2.7+(trip?.79:0)
+  if(stage==='room'){
+   uh=0;vh=-1.01;hh=Math.max(8.45,10.6/aspect)
+  }else if(stage==='pier'&&!world.ps.some(p=>p.f)){
+   uh=box.u*.57+.44;vh=box.v*.49-1.24;hh=Math.max(13.66,box.view+.77)
+  }
   if(h===0||snap){u=uh;v=vh;h=hh}
   const ease=(period:number)=>1-Math.pow(2,-dt/period)
   u=mix(u,uh,ease(.116));v=mix(v,vh,ease(.117));h=mix(h,hh,ease(hh>h?.107:.31))
@@ -88,7 +132,7 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
    // Gameplay occlusion cutouts are unnecessary while both campers are under canvas.
    for(const point of focus)point.set(-10000,-10000,0)
    r.render(interlude.scene,interlude.camera)
-  }else r.render(scene,camera)
+  }else r.render(current,camera)
   return {heads:characters.map(ch=>screen(ch.anchor)),floats:characters.map(ch=>screen(ch.floatAnchor)),
     height:h,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
  }

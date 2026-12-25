@@ -102,16 +102,16 @@ def drive():
         step("""pad(1)
             window.w=wan.world
             window.advance=n=>{wan.devices.scan(pads);skip(n)}
-            window.walk=(x,z)=>{
-              const p=w.ps[1],c=Math.cos(.335),s=Math.sin(.335)
+            window.walk=(x,z,seat=1)=>{
+              const p=w.ps[seat],c=Math.cos(.335),s=Math.sin(.335)
               for(let i=0;i<200;i++){
                 const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
                 if(d<.045)break
                 const speed=(.19+.81*Math.min(1,d*4))/d
-                pad(1,-1,(dx*c-dz*s)*speed,(dx*s+dz*c)*speed)
+                pad(seat,-1,(dx*c-dz*s)*speed,(dx*s+dz*c)*speed)
                 advance(1)
               }
-              pad(1);advance(12)
+              pad(seat);advance(12)
               if(Math.hypot(x-p.x,z-p.z)>.12)throw Error('Cannot walk to '+[x,z])
             }
             window.work=n=>{pad(1,0);advance(n);pad(1);advance(1)}
@@ -161,6 +161,34 @@ def drive():
             page.wait_for_function("!!window.paint", polling=50)
             step("draw();window.w=wan.world")
         assert step('pad(0)', 'JSON.parse(localStorage.getItem("wanapitei.camp.v1")).spawn')=='bank'
+
+        # Keep the dawn save to independently check restart below. Walk both seats to the boat.
+        morning = page.evaluate('localStorage.getItem("wanapitei.camp.v1")')
+        assert step("""pad(0,1);advance(1);pad(0);advance(2)
+            for(const i of [0,1]){
+              for(const [x,z] of [[2.2,-.82],[3.95,-1.19],[4.68,-.69],[5.74,-.68],[7.45,-.74],[8.9+i*.91,.45]])
+                walk(x,z,i)
+            }
+            pad(1,0)""", 'w.journey.request')=='board'
+        assert step('pad(1);pad(0,0)', 'w.journey.stage')=='ride'
+        assert step('pad(0,0,-.4);advance(850)', 'w.journey.boat.s>35 && !document.querySelector("#voyage").hidden')
+        assert step('pad(0,9)', 'wan.mode==="pause"&&!document.querySelector("#quick").hidden')
+        assert step('pad(0,6)', 'wan.mode==="play"&&w.journey.boat.assist')
+        assert step('pad(0);advance(2200)','[w.journey.stage,w.ps[0].f]')==['pier',None]
+        assert step('advance(680)','w.journey.line').endswith('Be right there, darling!')
+        assert step('pad(0,0);advance(36);pad(0);advance(55)','w.journey.hooked')==0
+        assert step('pad(0,0)','w.journey.key')
+        assert step("""pad(0);advance(2)
+            walk(2.06,1.58);walk(2.06,-.35);walk(.36,-3.38);walk(.24,-4.72);work(1)
+            pad(0,0)""", 'w.journey.stage')=='room'
+        assert step('pad(0);advance(5);walk(-.71,-.91,0);walk(.71,-.91,1);pad(0,0)', 'w.journey.request')=='box'
+        assert step('pad(1,0);advance(300)', 'w.journey.stage==="gift"&&!document.querySelector("#ending").hidden')
+        assert step('advance(7200)', 'w.journey.stage')=='gift'
+        assert step('pad(0);advance(2);pad(0,0)', '[w.journey.stage,w.journey.key,w.ps[0].f]')==['pier',True,None]
+        assert step('pad(0);advance(2);pad(0,0)', 'w.ps[0].f.phase')=='aim'
+        assert not errors and not remote,(errors,remote)
+        print('Trip continued through boarding, paddling, assist, the dock, key cast, entry, shared ending and more fishing.')
+        page.evaluate('save=>localStorage.setItem("wanapitei.camp.v1",save)', morning)
         reload_game()
         assert page.locator('#start').text_content().startswith('Continue')
         page.keyboard.press('Enter')

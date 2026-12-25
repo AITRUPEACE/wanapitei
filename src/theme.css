@@ -151,3 +151,22 @@ kbd{font:800 .86em Game,sans-serif;line-height:1.18;color:#183933;background:var
 #confirmTrip #confirmNo{color:#153732;background:var(--gold)}
 #saveLine{display:block;color:#dfebd0;margin-top:.64em}
 #saveNote:not(:empty){position:absolute;top:12.1vh;left:50%;transform:translateX(-50%);font-size:.81em;background:var(--bg);color:var(--mint);padding:.48em 1em;border-radius:1.1em}
+
+/* Day two */
+#quick{color:var(--gold);font-size:.96em;margin:1.2em 1.7em 0 0}
+#quick span{border:1.5px solid #ffda8588;border-radius:.4em;font-size:.77em;padding:.08em .44em}
+#voyage,#ending{position:absolute;inset:0;pointer-events:none;text-align:center}
+#leg,#steering{position:absolute;background:var(--bg);box-shadow:0 2px 4px #05233744;border:1px solid #fff2}
+#leg{top:4.2vh;left:3.45vw;display:flex;align-items:center;gap:.6em;padding:.35em 1em .35em .68em;border-radius:2em}
+#leg svg{width:1.72em;height:1.72em;color:var(--gold)}
+#steering{bottom:4.8vh;left:50%;transform:translateX(-50%);padding:.7em 1.42em .8em;border-radius:1em;min-width:26em}
+#course{font-size:1.13em;color:#ffdc96}
+#distance{background:#cbeed43b;height:.28em;border-radius:.3em;margin:.55em 0 .31em;text-align:left}
+#distance i{display:block;height:100%;background:var(--mint);border-radius:inherit}
+#paddle{font-size:.88em}
+#ending{background:linear-gradient(transparent 53%,#091c1f4a 63%,#061b20ec 89%);text-shadow:0 2px 8px #001921}
+#message{position:absolute;bottom:10.8vh;width:100%;line-height:1.44}
+#line1End{font-size:1.07em}
+#line2End{font:700 2.54em/1.4 Title,Georgia,serif;color:#ffdf99;letter-spacing:-.028em}
+#line3End{font-size:1.23em}
+#return{position:absolute;bottom:3.7vh;right:3.45vw;pointer-events:auto;font-size:.86em;color:#ceecd9;padding:.42em .8em;border:1px solid #fffa;border-radius:1.5em}

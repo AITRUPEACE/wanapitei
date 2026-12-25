@@ -1,3 +1,4 @@
+import type {TravelSave} from './journey/story.ts'
 import type {World} from './sim.ts'
 import type {Pair} from './trip.ts'
 import {safeSpots} from './river/layout.ts'
@@ -6,7 +7,7 @@ export const saveKey='wanapitei.camp.v1'
 type Catch=Readonly<{caught:number,kept:number}>
 export type Checkpoint=Readonly<{
  version:1
- spawn:keyof typeof safeSpots
+ spawn:keyof typeof safeSpots|TravelSave
  tents:Pair
  creels:readonly [Catch,Catch]
 }>
@@ -25,9 +26,9 @@ export function readCheckpoint(text:string|null):Checkpoint|null{
   const data=JSON.parse(text)
   if(data?.version!==1)return null
   const {spawn,tents,creels}=data
-  if(spawn!=='bank'&&spawn!=='hearth')return null
+  if(!['hearth','bank','launch','dock','key','inside'].includes(spawn))return null
   if(!Array.isArray(tents)||tents.length!==2||!tents.every(x=>typeof x==='boolean'))return null
-  if(spawn==='bank'&&!tents.every(Boolean))return null
+  if(spawn!=='hearth'&&!tents.every(Boolean))return null
   if(!Array.isArray(creels)||creels.length!==2)return null
   const a=counts(creels[0]),b=counts(creels[1])
   if(!a||!b||a.kept+b.kept<1)return null
@@ -43,23 +44,29 @@ export function checkpoint(w:World):Checkpoint|null{
   const p=w.ps[i]
   return {caught:p.caught-Number(p.f?.phase==='land'),kept:p.kept}
  }
- return {version:1,spawn:c.phase==='morning'?'bank':'hearth',tents:[...c.tents],creels:[settled(0),settled(1)]}
+ return {version:1,spawn:w.journey.save??(c.phase==='morning'?'bank':'hearth'),tents:[...c.tents],creels:[settled(0),settled(1)]}
 }
 
 export function resume(w:World,saved:Checkpoint){
- const dawn=saved.spawn==='bank'
+ const dawn=saved.spawn!=='hearth'
  w.startTrip()
  w.camp={phase:dawn?'morning':'evening',tents:[...saved.tents],wood:[true,true],
          fireLit:!dawn,supper:true,restVotes:[false,false]}
  w.cooked=1
  w.dusk=dawn?0:1
  w.fireAge=dawn?0:8
- w.shot=dawn?'dawn':null
+ w.shot=saved.spawn==='bank'?'dawn':null
  for(const p of w.ps){
-  const [x,z]=safeSpots[saved.spawn][p.index]
+  const [x,z]=safeSpots[dawn?'bank':'hearth'][p.index]
   p.px=p.x=x;p.pz=p.z=z
   Object.assign(p,saved.creels[p.index])
  }
+ if(saved.spawn!=='hearth'&&saved.spawn!=='bank')w.journey.restore(saved.spawn,w.ps)
+}
+
+export const saveNames={hearth:'After supper',bank:'Morning',launch:'On the river',dock:'At the dock',key:'By the camper',inside:'Inside the camper'}
+export function morningStart(w:World){
+ resume(w,{version:1,spawn:'bank',tents:[true,true],creels:[{caught:1,kept:1},{caught:0,kept:0}]})
 }
 
 // Only write at stable changes. Storage permission, privacy mode or a full quota
@@ -75,7 +82,7 @@ export function campSaves(access:()=>StorageAccess){
   const c=w.camp
   if(!c?.supper||!available||w.shot==='sleep')return
   const a=w.ps[0],b=w.ps[1]
-  const key=[c.phase,...c.tents,a.caught-Number(a.f?.phase==='land'),a.kept,b.caught-Number(b.f?.phase==='land'),b.kept].join('/')
+  const key=[c.phase,w.journey.save,...c.tents,a.caught-Number(a.f?.phase==='land'),a.kept,b.caught-Number(b.f?.phase==='land'),b.kept].join('/')
   if(key===last)return
   const next=checkpoint(w)!
   const text=JSON.stringify(next)
@@ -83,7 +90,7 @@ export function campSaves(access:()=>StorageAccess){
    try{
     access().setItem(saveKey,text)
     if(!saved||saved.spawn!==next.spawn){
-     message=next.spawn==='bank'?'Morning saved':'Supper saved'
+     message=next.spawn==='bank'?'Morning saved':next.spawn==='hearth'?'Supper saved':'Trip saved'
      until=w.time+5
     }
     saved=next
