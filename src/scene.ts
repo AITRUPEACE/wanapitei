@@ -1,13 +1,15 @@
 import * as T from 'three'
 import {CY,SY,SP,CP,clamp,frameFor,mix,shotTicks,World} from './sim.ts'
 import {makeCamp,loadProps,extent,focus} from './art.ts'
-import {riverView} from './river/views.ts'
+import {riverView,pierViews,roomViews} from './river/views.ts'
 import {campGear} from './campArt.ts'
 import {eveningView} from './eveningView.ts'
 import {riverCut} from './arrival.ts'
 import {companion} from './companion.ts'
 import {rideSet} from './journey/ride.ts'
 import {beacon,landing,interior} from './journey/camper.ts'
+import {findView} from './journey/find.ts'
+import {baitArt} from './baitArt.ts'
 import {closeUp} from './journey/ending.ts'
 import type {Stage} from './journey/story.ts'
 import {playerView} from './people.ts'
@@ -27,7 +29,10 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
  scene.add(hemi,sun)
  await loadProps()
  const environment=makeCamp(scene,world),gear=campGear(scene,world)
+ const boxes=baitArt(world)
+ let find:ReturnType<typeof findView>|undefined
  const river=riverView(scene,world)
+ const still=new T.PerspectiveCamera(48,1,.045,96)
  const shots=eveningView(scene,world,sun,hemi)
  const actors=new T.Group()
  const catRoot=new T.Group()
@@ -58,8 +63,12 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   if(stage!==prevStage){
    prevStage=stage;snap=true;r.shadowMap.needsUpdate=true
   }
-  if(stage==='ride'||stage==='gift'){
-   if(stage==='ride'){
+  if(stage==='ride'||stage==='gift'||world.tackle?.showing){
+   if(world.tackle?.showing){
+    find??=findView()
+    find.update(world.tackle.age/60,aspect)
+    r.render(find.scene,find.camera)
+   }else if(stage==='ride'){
     ride??=rideSet()
     ride.update(j.boat,world.time,aspect)
     r.render(ride.scene,ride.camera)
@@ -68,7 +77,8 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
     end.update(j.age/60,aspect)
     r.render(end.scene,end.camera)
    }
-   return {heads:[],floats:[],height:0,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
+   const heads=stage==='ride'?ride.heads.map(p=>({x:(1+p.x)*width*.5,y:(1-p.y)*height*.5})):[]
+   return {heads,floats:[],height:0,calls:r.info.render.calls,triangles:r.info.render.triangles,quality}
   }
   const trip=title||!!world.camp
   const atCamp=stage==='bank'
@@ -76,11 +86,12 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   if(stage==='pier'){
    pier??=landing()
    current=pier.scene
-   pier.update(t,j.key,Math.min(...world.ps.map(p=>Math.hypot(p.x,p.z+5.47))))
+   pier.update(t,j.key,Math.min(...world.ps.map(p=>Math.hypot(p.x,p.z+5.47))),photo>=0,j.darts)
   }else if(stage==='room'){
    room??=interior()
-   current=room.scene;room.update(t)
+   current=room.scene;room.update(t,photo>=0)
   }
+  boxes(current,stage==='pier',t,photo>=0)
   if(actors.parent!==current)current.add(actors)
   marker.visible=world.camp?.phase==='morning'&&atCamp&&photo<0&&!world.shot
   marker.position.set(9.14,1.43+.12*Math.sin(t*4),1.15)
@@ -91,11 +102,19 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   const changed=atCamp&&gear(t)
   const shot=atCamp?shots.frame(aspect):null
   const vista=photo>=0||!!shot&&world.shot==='arrival'
-  const interlude=atCamp?river(t,trip,vista,photo,aspect)??shot:null
+  let interlude=atCamp?river(t,trip,vista,photo,aspect)??shot:null
+  if(!atCamp&&photo>=0){
+   const view=(stage==='pier'?pierViews:roomViews)[photo]
+   still.position.fromArray(view.eye)
+   still.lookAt(view.look[0],view.look[1],view.look[2])
+   still.aspect=aspect;still.fov=view.lens*Math.min(1.48,Math.max(1,1.55/aspect))
+   still.updateProjectionMatrix()
+   interlude={scene:current,camera:still}
+  }
   if(changed||previousShot!==(interlude?.scene??null))r.shadowMap.needsUpdate=true
   previousShot=interlude?.scene??null
-  actors.visible=world.shot!=='sleep'&&(!vista||photo===1||photo===2||photo===4)
-  for(let i=0;i<2;i++)characters[i].update(world.ps[i],t,alpha)
+  actors.visible=world.shot!=='sleep'&&(!vista||atCamp&&[1,2,4].includes(photo))
+  for(let i=0;i<2;i++)characters[i].update(world.ps[i],t,alpha,world.toastTime[i]>0,i===0&&world.tackle?.special,world.tackle?.state.luck==='found',j.darts.aim[i])
   const box=frameFor(world.ps,aspect)
   const front=title&&aspect>1.15
   const arrival=world.shot==='arrival'?clamp((shotTicks.arrival-world.shotTick)/(shotTicks.arrival-riverCut),0,1):0

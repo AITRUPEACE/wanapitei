@@ -2,9 +2,12 @@ import * as T from 'three'
 import {Batch,flat,occluders,place,solid,v} from '../art.ts'
 import {shore,DOCK} from '../sim.ts'
 import {dice,greens,setting,specks,tree,trunk,twoSided} from '../places/woods.ts'
+import {roomDetails} from '../places/room.ts'
+import {porch} from '../places/porch.ts'
 import {hammock,trailer} from '../places/camper.ts'
 import {channel} from './water.ts'
 import {smooth} from './route.ts'
+import {board,type Darts} from './darts.ts'
 import {fob} from './story.ts'
 
 export function beacon(){
@@ -49,10 +52,22 @@ export function landing(){
   }
  }
  for(const [x,z,rad] of [[-7.99,-3.42,.28],[-4.21,-3.75,.22],[6.19,-3.64,.31]])trunk(wood,x,.36,z,rad,6.99)
- const fabric=new Batch()
- hammock(fabric)
+ const fabric=new Batch(),target=new Batch()
+ hammock(fabric,target)
  const sling=fabric.mesh(twoSided,false),home=trailer()
- home.position.set(-.4,.36,-7.15);sling.position.copy(home.position)
+ home.add(porch())
+ home.position.set(-.4,.36,-7.15)
+ home.add(target.mesh(twoSided,false))
+ const pivot=v(-5.7,1.695,3.565)
+ sling.geometry.translate(-pivot.x,-pivot.y,-pivot.z)
+ sling.position.copy(home.position).add(pivot)
+ const arrows=[0xffbd3c,0x77e9df].map(color=>{
+  const dart=new Batch().bar(v(0,0,0),v(0,0,.32),.016,0xd7d4c3,.024)
+  dart.oval(0,0,.29,.076,.023,.09,color).oval(0,0,.29,.024,.074,.09,color)
+  dart.oval(0,0,.05,.039,.039,.043,color)
+  const m=dart.mesh(solid,false)
+  scene.add(m);return m
+ })
  // Use the same visibility cut-outs as the river trees under the fabric awning.
  ;(home.children[0] as T.Mesh).material=occluders
  const awning=home.getObjectByName('Canopy')!
@@ -82,11 +97,24 @@ export function landing(){
  glint.box(0,.56,0,.054,.4,.054,0xfff69e).box(0,.56,0,.31,.054,.054,0xfff69e)
  const ring=glint.mesh(flat,false),buoy=cork.mesh(solid,false),marker=beacon()
  const motes=specks(scene)
- scene.add(home,sling,wood.mesh(occluders),plants.mesh(twoSided,false),b.mesh(twoSided,false),note.mesh(),lake.mesh,
+ const porchLight=new T.PointLight(0xffbb6f,1.47,4.18,1.65)
+ porchLight.position.set(1.47,2.13,-4.78)
+ scene.add(porchLight,home,sling,wood.mesh(occluders),plants.mesh(twoSided,false),b.mesh(twoSided,false),note.mesh(),lake.mesh,
   pier.mesh(),raft,light.mesh(flat,false),ring,buoy,marker)
- return {scene,update(t:number,key:boolean,nearest:number){
+ return {scene,update(t:number,key:boolean,nearest:number,photo:boolean,darts:Darts){
+  const elapsed=(313-darts.swing)/60
+  sling.rotation.x=.035*Math.sin(t*1.3)+.435*Math.sin(elapsed*5)*(darts.swing/313)**2
+  arrows.forEach((obj,i)=>{
+   const hit=darts.arrows[i]
+   obj.visible=!!hit
+   if(!hit)return
+   const a=Math.min(1,hit.age/12),x=board[0]+hit.x,y=board[1]+hit.y
+   obj.position.set(hit.x0+(x-hit.x0)*a,1.72+(y-1.72)*a+.91*a*(1-a),hit.z0+(board[2]-hit.z0)*a)
+   obj.rotation.set(-.14,.125*(i?1:-1),.785)
+  })
+  porchLight.intensity=1.56+.061*Math.sin(t*8.4)
   // Uncover the door as either camper approaches the steps.
-  const roll=smooth(1.9,4.8,nearest)
+  const roll=photo?1:smooth(1.9,4.8,nearest)
   awning.scale.z=.06+.94*roll
   awning.position.z=1.21*(1-awning.scale.z)
   awning.position.y=.22*(1-roll)
@@ -94,12 +122,12 @@ export function landing(){
   motes(t)
   raft.position.set(4.19,.072+.04*Math.sin(t*2),2.16)
   raft.rotation.z=.035*Math.sin(t*2.6)
-  buoy.visible=ring.visible=!key
+  buoy.visible=!key;ring.visible=!key&&!photo
   buoy.position.set(fob.x,.02*Math.sin(t*5),fob.z)
   ring.position.set(fob.x,.024,fob.z)
   ring.rotation.y=t*.75;ring.scale.setScalar(1+.16*Math.cos(t*4))
   marker.position.set(.09,1.21+Math.sin(t*4)*.1,-3.14)
-  marker.visible=nearest>1.62
+  marker.visible=!photo&&nearest>1.62
  }}
 }
 
@@ -128,9 +156,6 @@ export function interior(){
    b.box(x,.755,z,1.33,.72,.84,0x327779)
    b.box(x,.89,z,.29,.075,.111,cream)
   }
-  b.box(x,1.49,-1.75,1.13,.5,.43,0xb84534)
-  b.box(x,1.75,-1.75,1.19,.071,.5,cream)
-  b.box(x,1.78,-1.75,.39,.111,.36,teal)
   b.box(x,2.31,-2.43,1.59,1.1,.12,walnut)
   for(let i=0;i<7;i++)b.box(x-.59+i*.2,2.3,-2.32,.171,rand()*.29+.65,.33,[teal,0xa53625,honey,0xe5ce8a][i%4])
   b.box(x,1.91,-2.23,1.65,.125,.54,honey)
@@ -144,7 +169,16 @@ export function interior(){
   glow.oval(x,y,-2.115,y<2.18?.062:.015,.012,.01,y<2.18?0xe3ac6f:0xffedd3)
  }
  glow.oval(.59,2.61,-2.12,.202,.2,.019,0xffe3a3)
- for(let i=0;i<13;i++)b.cyl(-1.46+i*.24,2.19,-2.073,.005,.214,.106+.44*rand(),0x123536,6)
+ // Keep the treeline behind the mullions. The view is painted on the glass.
+ b.box(0,2.135,-2.108,2.65,.139,.015,0x123536)
+ for(let i=0;i<19;i++){
+  const x=-1.239+i*.136,h=.111+.32*rand()
+  for(let k=0;k<3;k++){
+   const y=2.147+k*h*.23,r=(.131-k*.033)
+   glow.tri([x-r,y,-2.09],[x+r,y,-2.09],[x,y+.56*h,-2.09],0x113137)
+  }
+ }
+ for(let i=0;i<9;i++)glow.box(.55+rand()*.12,1.99-i*.039,-2.083,.12+rand()*.21,.016,.013,0xfec484)
  for(const sign of [-1,1]){
   b.box(.68*sign,2.3,-2.03,.052,1.48,.055,honey)
   for(let i=0;i<4;i++)b.box(sign*(1.41+i*.11),2.29,-1.98,.145,1.65,.083,i%2?0xba392f:0xd0513a,0,0,.12*sign)
@@ -170,26 +204,21 @@ export function interior(){
   b.oval(x+sign*.16,1.407,z,.101,.111,.053,cream)
  }
  b.box(-2.96,.61,1.91,1.58,.53,1.05,walnut)
- for(const x of [-3.17,-2.61]){
-  b.box(x,.911,1.88,.543,.075,.77,cream,-.09)
-  b.box(x,.952,1.88,.475,.014,.68,0x234658,-.09)
-  for(let i=0;i<12;i++)glow.oval(x+rand()*.4-.2,.97,1.61+rand()*.54,.015,.017,.013,0xffe487)
- }
- b.oval(-2.64,.971,1.93,.118,.02,.12,0x18151e)
- for(const x of [-2.73,-2.56])b.oval(x,.976,1.82,.047,.02,.079,0x171722)
- b.oval(-2.64,.992,1.98,.076,.019,.053,cream)
  for(let i=0;i<23;i++){
   const x=(i-11)*.341,y=3.02+.22*Math.sin(x*1.57)**2
   b.box(x,y,-1.99,.359,.026,.021,0x5c4730)
   glow.oval(x,y-.063,-1.99,.05,.074,.05,i%3?0xffcc5d:0xffffc9)
  }
+ const steam=roomDetails(scene,b,glow)
  const warm=new T.PointLight(0xffb665,6,6)
  warm.position.set(-1.3,2.3,.15)
  const sun=new T.DirectionalLight(0xffe2ad,1.81)
  sun.position.set(-2,5,3)
  const marker=beacon()
  scene.add(new T.HemisphereLight(0xfff3e1,0xedbd92,1.28),warm,sun,b.mesh(),glow.mesh(flat,false),marker)
- return {scene,update(t:number){
+ return {scene,update(t:number,photo=false){
+  steam(t)
+  marker.visible=!photo
   marker.position.set(0,1.963+Math.sin(t*3)*.068,-1.8)
   warm.intensity=5.7+.34*Math.sin(t*8)
  }}

@@ -300,7 +300,11 @@ export function riverLand(){
  const group=new T.Group(),terrain=new Batch(),rockwork=new Batch(),leafy=new Batch(),branches=new Batch(),tufts=new Batch()
  const coarse=occluders.clone()
  coarse.onBeforeCompile=occluders.onBeforeCompile;coarse.side=T.DoubleSide
- floor(terrain);hearth(rockwork)
+ floor(terrain)
+ const pit=new Batch()
+ hearth(pit)
+ const hearthMesh=pit.mesh(coarse,true)
+ group.add(hearthMesh)
  shoals.forEach(([x,z,w,d,h],i)=>slab(rockwork,x,z,w,d,h+.14,701+i,-.14))
  // Chipped edges stay inside the obstruction mask of each crossing stone.
  steps.forEach(([x,z,w,d,h],i)=>{
@@ -315,5 +319,5 @@ export function riverLand(){
  const far=new Batch(),woods=new Batch()
  acrossTheRiver(far,woods)
  group.add(tiles([tufts,far,woods],coarse,false,11))
- return {group,overhead}
+ return {group,overhead,hearthMesh}
 }

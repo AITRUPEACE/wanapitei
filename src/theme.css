@@ -170,3 +170,15 @@ kbd{font:800 .86em Game,sans-serif;line-height:1.18;color:#183933;background:var
 #line2End{font:700 2.54em/1.4 Title,Georgia,serif;color:#ffdf99;letter-spacing:-.028em}
 #line3End{font-size:1.23em}
 #return{position:absolute;bottom:3.7vh;right:3.45vw;pointer-events:auto;font-size:.86em;color:#ceecd9;padding:.42em .8em;border:1px solid #fffa;border-radius:1.5em}
+
+/* A single speech bubble follows the speaker. It never grabs either control. */
+#bubble{position:absolute;transform:translateX(-50%);max-width:min(38vw,20em);background:#fff3cf;color:#173835;font-size:1.04em;line-height:1.23;letter-spacing:-.011em;padding:.62em .89em .73em;border-radius:1em;box-shadow:0 .19em #49291633,0 .25em 1em #1c2c2733;pointer-events:none;animation:say .17s ease-out}
+#bubble.p1{background:#ddf8e7}
+#bubble:before{content:"";position:absolute;left:var(--tail);bottom:-.34em;transform:translateX(-50%) rotate(45deg);height:.82em;width:.82em;border-radius:.11em;background:inherit}
+#bubble.below:before{top:-.34em}
+#speaker{display:block;font:700 .91em Title,Georgia,serif;color:#974920;margin-bottom:.19em}
+.p1 #speaker{color:#166456}
+@keyframes say{from{opacity:0;transform:translate(-50%,.32em) scale(.98)}}
+@media(prefers-reduced-motion:reduce){#bubble{animation:none}}
+.dartboard{position:absolute;left:50%;bottom:112%;width:7.4em;height:7.4em;transform:translateX(-50%);border:.34em solid #302723;box-shadow:0 .12em .35em #1119;border-radius:50%;background:radial-gradient(circle at center,#ffd76d 0 10%,#cf5537 11% 22%,transparent 23% 40%,#50937e 41% 45%,transparent 46% 65%,#c55333 66%),repeating-conic-gradient(#1b3434 0deg 18deg,#ede3b9 18deg 36deg)}
+.dartboard i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:.79em;height:.79em;box-shadow:0 0 0 .13em #113530,0 0 .32em .16em #fff6;background:white}

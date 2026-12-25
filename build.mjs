@@ -10,6 +10,7 @@ const source = path => read(path,'utf8').replaceAll('\r\n','\n')
 export async function buildGame(test = false, personal = false) {
   const result = await build({
     plugins: personal ? [{name:'local-keepsake',setup(plugin){
+      plugin.onResolve({filter:/\/lines\.ts$/},()=>({path:resolve('private/lines.ts')}))
       plugin.onResolve({filter:/\/token\.ts$/},()=>({path:resolve('private/token.ts')}))
     }}] : [],
     entryPoints:['src/main.ts'], bundle:true, minify:true, format:'iife', target:'es2021',

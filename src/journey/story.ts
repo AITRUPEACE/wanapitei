@@ -2,6 +2,7 @@ import type {Angler,Controls} from '../sim.ts'
 import type {Seat} from '../trip.ts'
 import {H} from '../feel.ts'
 import {byMooring,riverEdge} from '../river/layout.ts'
+import {Darts,atBoard,atSling} from './darts.ts'
 import {Voyage} from './route.ts'
 
 export type TravelSave='launch'|'dock'|'key'|'inside'
@@ -18,7 +19,8 @@ export const pierProps=[
  [-2.37,-4.46,.42],[-.88,-4.46,.42],[-1.63,-4.03,.4],
  [-7.99,-3.42,.32],[-4.21,-3.75,.25],[6.19,-3.64,.32],
  [-5.75,-3.48,.58],[-6.84,-3.48,.49],[-4.85,-3.48,.47],
- [4.57,-5.56,.54],[-3.61,-5.66,.32]
+ [4.57,-5.56,.54],[-3.61,-5.66,.32],[5.132,-5.005,.508],
+ [1.62,-4.67,.67],[1.48,-3.67,.384],[2.46,-3.45,.228],[-3.31,-3.53,.22]
 ]
 export function pierValid(x:number,z:number,shore:number){
  if(x< -8.55||x>7.75||z< -5.41)return false
@@ -27,7 +29,7 @@ export function pierValid(x:number,z:number,shore:number){
  return pierProps.every(([a,b,r])=>Math.hypot(x-a,z-b)>=r+.24)
 }
 export function roomValid(x:number,z:number){
- return Math.abs(x)<3.43&&z<2.17&&z> -1.29&&!(Math.abs(x)>2.15&&z<.83)
+ return Math.abs(x)<3.43&&z<2.17&&z> -1.29&&(Math.abs(x)<=1.92||z>.83&&z<1.13)
 }
 export const memories=[
  {x:-2.48,z:-.36,action:'Look at the map',line:'That tiny blue line on the map. We finally took the boat down it.'},
@@ -35,11 +37,12 @@ export const memories=[
  {x:-2.62,z:1.93,action:'Turn the page',line:'Two kids. A tuxedo cat. A whole universe. Remember our first adventure?'}
 ]
 export const memoryAt=(p:Angler)=>memories.find(m=>Math.hypot(p.x-m.x,p.z-m.z)<1.33)
-export type TravelAction='board'|'wait'|'inspect'|'enter'|'box'|'read'|'leave'|'lift'|'accept'
+export type TravelAction='darts'|'swing'|'board'|'wait'|'inspect'|'enter'|'box'|'read'|'leave'|'lift'|'accept'
 
 export class Journey{
  stage:Stage='bank'
  boat=new Voyage()
+ darts=new Darts()
  waiting:Seat|null=null
  request:'board'|'enter'|'box'|'leave'|null=null
  key=false
@@ -59,7 +62,7 @@ export class Journey{
   }
  }
  say(line:string,seconds=4){this.line=line;this.lineTime=seconds}
- cancel(){this.waiting=null;this.request=null}
+ cancel(){this.waiting=null;this.request=null;this.darts.cancel()}
  restore(id:TravelSave,ps:Angler[]){
   this.key=id==='key'||id==='inside'
   this.place(id==='launch'?'ride':id==='inside'?'room':'pier',ps)
@@ -81,6 +84,8 @@ export class Journey{
   switch(this.stage){
    case 'bank':return atBoat(p)?'board':null
    case 'pier':
+    if(atBoard(p))return 'darts'
+    if(atSling(p))return 'swing'
     if(byDoor(p))return this.key?'enter':'inspect'
     if(lastBoards(p)&&!this.key&&this.misses>=2)return 'lift'
     break
@@ -125,6 +130,7 @@ export class Journey{
    if(this.age>=246&&inputs.some(c=>c.pressed))this.place('pier',ps)
    return true
   }
+  if(this.stage==='pier')this.darts.advance()
   if(this.stage==='pier'&&this.joke<4&&ps.every(onDeck)){
    this.dockTime+=H
    if(this.dockTime>[1.2,4.8,8.7,11][this.joke]){
@@ -146,10 +152,18 @@ export class Journey{
    }
    if(p.f||p.help||(this.consumed&(1<<i)))continue
    if(this.stage==='pier'&&!this.key&&lastBoards(p)&&c.net&&!partnerNet(p,ps[1-i])){this.consumed|=1<<i;this.found(ps);continue}
-   if(!c.pressed||this.waiting===i)continue
+   if(this.stage==='pier'&&!this.request&&atBoard(p)&&(this.darts.aim[i]||c.pressed)){
+    this.darts.play(p,c);this.consumed|=1<<i
+    continue
+   }
+   if(!c.pressed||c.cancel||this.waiting===i)continue
    const action=this.action(p)
    if(!action)continue
    this.consumed|=1<<i
+   if(action==='swing'){
+    this.darts.swing=313
+    this.say('Just one little push…',2.4)
+   }
    if(action==='lift'){this.found(ps);continue}
    if(action==='inspect'){
     this.clue=true;this.joke=4
@@ -158,6 +172,7 @@ export class Journey{
    if(action==='read')this.say(memoryAt(p)!.line,5)
    if(action==='accept'||action==='board'||action==='enter'||action==='box'||action==='leave'){
     if(this.waiting===null&&action!=='accept'){
+     this.darts.cancel()
      this.waiting=i;this.request=action;this.lineTime=0
      p.vx=p.vz=0
     }else if(already!==null&&this.waiting!==i){

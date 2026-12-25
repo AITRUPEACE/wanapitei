@@ -1,3 +1,7 @@
+import type {MaterialSound} from './foley.ts'
+import {Chatter} from './chatter.ts'
+import {Tackle,type BaitAction} from './tackle.ts'
+import {Craft,duration,goal,pinned,type BuildWork,type CraftAction} from './craft.ts'
 import {Journey,pierValid,pierProps,roomValid,type TravelAction} from './journey/story.ts'
 import {bridge,crossing,first,last,arrivals,bankHeight,campSolids,chairs,FIRE,inRiver,byMooring,obstacles,onBank,openBank,riverEdge,tents,traySpot,woodPiles} from './river/layout.ts'
 export {chairs,FIRE,tents,traySpot,woodPiles} from './river/layout.ts'
@@ -14,9 +18,9 @@ export function ground(x:number,z:number,river=false){return river?bankHeight(x,
 export const pitchTicks=48, strikeTicks=60
 export const shotTicks={arrival:180,sleep:360}
 export type Interlude = keyof typeof shotTicks | 'dawn'
-export type Work = {kind:'pitch'|'ignite',id:Seat,ticks:number,total:number}
+export type Work = BuildWork | {kind:'pitch'|'ignite',id:Seat,ticks:number,total:number}
 export type Interaction = {kind:'pitch'|'collect',id:Seat}
- | {kind:TravelAction}
+ | BaitAction | CraftAction | {kind:TravelAction}
  | {kind:'stones'|'ignite'|'cook'|'gather'|'catch'|'supper'|'rest'|'answer'|'waiting'
         |'rod'|'net'|'walk'|'water'|'fire'}
 export const forest=[[-6.3,-2.8,1.07],[-6.82,-5.56,.76],[-9.6,-2.45,.95],[4.97,-3.7,.96],[6.55,-1.44,.64],[8.7,-4.3,.91],[.96,-7.53,.95],[-2.93,-7.5,.88]]
@@ -143,15 +147,23 @@ export class World {
  ps=[actor(0,...arrivals[0]),actor(1,...arrivals[1])]
  time=0; cooked=0; meal=0
  journey=new Journey()
+ craft:Craft|null=null
+ tackle:Tackle|null=null
+ chat=new Chatter()
+ toastTime=[0,0]
+ toasts=0
+ effectCount=0;effect:MaterialSound|null=null
+ cue(name:MaterialSound){this.effect=name;this.effectCount++}
  camp:Camp|null=null
  shot:Interlude|null=null
  shotTick=0
  dusk=0
  fireAge=0
 
- startTrip(){
+ startTrip(detailed=true){
   Object.assign(this,new World())
   this.camp=newCamp()
+  if(detailed){this.craft=new Craft();this.tackle=new Tackle()}
   for(const p of this.ps)p.river=true
   this.shot='arrival'
   this.shotTick=0
@@ -168,6 +180,7 @@ export class World {
   this.cooked+=result.consumeFish
   if(result.consumeFish)this.meal=5
   if(this.camp.phase==='morning'){
+   this.toastTime=[0,0]
    this.shot='sleep'
    this.shotTick=0
    this.meal=0
@@ -204,32 +217,94 @@ export class World {
   const ordinary=actionHere(p)
   const stones=crossing(p.x,p.z)
   if(!c)return {kind:ordinary}
+  const bait=this.tackle&&!this.tackle.state.bait[p.index]?this.tackle.near(p,this.journey.stage==='pier'):null
+  const fishing=bait&&(bait.kind!=='needBait'||ordinary==='water')?bait:null
   if(c.phase==='morning'){
    const action=this.journey.action(p)
    if(action)return {kind:action}
    if(this.journey.stage==='room')return {kind:'walk'}
-   return {kind:p.river&&stones?'stones':ordinary==='fire'?'walk':ordinary}
+   return fishing??{kind:p.river&&stones?'stones':ordinary==='fire'?'walk':ordinary}
   }
   if(this.invited)return {kind:c.restVotes[p.index]?'waiting':'answer'}
   if(stones)return {kind:'stones'}
   const dist=([x,z]:number[])=>Math.hypot(p.x-x,p.z-z)
-  for(const id of [0,1] as const){
+  if(this.craft){
+   const nearby=this.craft.nearby(p.x,p.z,c)
+   if(nearby)return nearby
+   if(ordinary==='fire'){
+    const job=this.craft.atFire(c,this.stock)
+    if(job)return job
+   }
+  }else for(const id of [0,1] as const){
    if(!c.wood[id]&&dist(woodPiles[id])<1.61)return {kind:'collect',id}
   }
   const id=dist(tents[0])<=dist(tents[1])?0:1
   // Compare distance from the edge of each prop where the hot spots meet.
   if(dist(tents[id])<2.42&&(ordinary!=='fire'||dist(tents[id])-.73<dist(FIRE))){
-   if(!c.tents[id])return {kind:'pitch',id}
+   if(!c.tents[id])return this.craft?{kind:'findStake'}:{kind:'pitch',id}
    if(canRest(c))return {kind:'rest'}
   }
-  if(ordinary!=='fire')return {kind:ordinary}
+  if(ordinary!=='fire')return fishing??{kind:ordinary}
   if(!c.fireLit)return {kind:c.wood.every(Boolean)?'ignite':'gather'}
   return {kind:c.supper?'supper':this.stock>0?'cook':'catch'}
+ }
+
+ // A fresh press starts each job. Repeating is limited to building a
+ // single layer of the pit. Never carry a hold into the flint or supper.
+ private build(p:Angler,c:Controls,a:Extract<CraftAction,{id:number}>){
+  const craft=this.craft!
+  if(a.kind==='pickup'){
+   p.work=null
+   if(!c.pressed||c.cancel)return false
+   craft.state.piles|=1<<a.id
+   this.cue('stone')
+   tell(p,'Two stones · '+craft.gathered+' / 6',1)
+   return true
+  }
+  const id=a.id,kind=a.kind,place=kind==='stone'||kind==='log'
+  if(p.work&&(p.work.kind!==kind||p.work.id!==id))p.work=null
+  if(c.cancel||!place&&!c.act){p.work=null;return false}
+  if(c.pressed&&!p.work){
+   p.work={kind,id,ticks:0,total:duration[kind]}
+   p.ttl=0
+   if(kind==='grill')this.cue('sizzle')
+   if(kind==='unroll')this.cue('canvas')
+  }
+  if(!p.work)return false
+  const [x,z]=goal({kind,id})
+  p.vx=p.vz=0
+  p.angle+=deltaAngle(p.angle,Math.atan2(x-p.x,z-p.z))*.35
+  const w=p.work
+  w.ticks++
+  if(kind==='stake'&&(w.ticks===14||w.ticks===29))this.cue('tap')
+  if(w.ticks<w.total)return true
+  p.work=null
+  const s=craft.state
+  if(kind==='unroll'){
+   s.canvas|=1<<id;this.cue('canvas');tell(p,'Hammer in both stakes',.85)
+  }else if(kind==='stake'){
+   s.pins|=1<<id;this.cue('tap')
+   const tent=id<2?0:1
+   if(pinned(s.pins,tent)){
+    this.changeCamp({kind:'pitch',id:tent});tell(p,'Tent secured!',1)
+   }else tell(p,'One more stake',.85)
+  }else if(kind==='grill'){
+   this.changeCamp({kind:'cook'});this.cue('serve')
+  }else{
+   const piece=kind==='stone'?s.ring++:6+s.logs++
+   craft.arrivals[piece]={x:p.x,z:p.z,at:this.time,seat:p.index}
+   craft.lastChange=this.time;this.cue(kind)
+   if(c.act&&craft.atFire(this.camp!,this.stock)?.kind===kind)p.work={kind,id,ticks:0,total:w.total}
+  }
+  return true
  }
 
  // Only the initial press starts work. A held button can't spend another resource.
  private interact(p:Angler,c:Controls,alreadyInvited:boolean){
   const a=this.interaction(p)
+  if(a.kind==='pickup'||a.kind==='unroll'||a.kind==='stake'||a.kind==='grill'||a.kind==='stone'||a.kind==='log'){
+   return this.build(p,c,a)
+  }
   if(a.kind==='pitch'||a.kind==='ignite'){
    const id=a.kind==='pitch'?a.id:0
    if(p.work&&(p.work.kind!==a.kind||p.work.id!==id))p.work=null
@@ -244,6 +319,7 @@ export class World {
     p.angle+=deltaAngle(p.angle,Math.atan2(x-p.x,z-p.z))*.31
     if(++p.work.ticks>=p.work.total){
      this.changeCamp(a.kind==='ignite'?{kind:'ignite'}:{kind:'pitch',id})
+     if(a.kind==='ignite')this.cue('flint')
      p.work=null
      tell(p,a.kind==='pitch'?'Tent pitched':'Fire lit',1)
     }
@@ -252,10 +328,22 @@ export class World {
   }else p.work=null
   if(c.cancel||!c.pressed)return false
   switch(a.kind){
+   case 'worm':case 'dig':
+    this.tackle!.take(p,a)
+    tell(p,a.kind==='worm'?'Hook baited · Ready to cast':'Found a worm under the box',.92)
+    this.cue('canvas')
+    return true
    case 'collect':
     this.changeCamp(a)
-    tell(p,'Dry wood · '+this.camp!.wood.filter(Boolean).length+' / 2',1.1)
+    this.cue('log')
+    tell(p,this.craft?'Two logs · '+2*this.camp!.wood.filter(Boolean).length+' / 4':'Dry wood · '+this.camp!.wood.filter(Boolean).length+' / 2',1.1)
     break
+   case 'roast':
+    this.toastTime[p.index]=5.4
+    this.toasts|=1<<p.index
+    p.angle=Math.atan2(FIRE[0]-p.x,FIRE[1]-p.z)
+    this.cue('canvas')
+    return true
    case 'cook':this.changeCamp({kind:'cook'});break
    case 'rest':
    case 'answer':
@@ -283,16 +371,29 @@ export class World {
   if(this.invited)this.changeCamp({kind:'cancelRest'})
  }
  step(inputs:Controls[]){
+  const pack=this.tackle
+  // Hold both players and every rod clock while the find is on screen.
+  if(pack?.showing){
+   pack.age++
+   if(pack.age>=302&&inputs[0].pressed&&!inputs[0].cancel){pack.state.luck='found';this.cue('splash')}
+   return
+  }
   if(this.shot){this.advanceShot(inputs);return}
   this.time+=H;this.meal=Math.max(0,this.meal-H)
   const ps=this.ps, c0=this.camp
+  for(const i of [0,1]){
+   const c=inputs[i]
+   this.toastTime[i]=c.cancel||c.pressed||c.x||c.z?0:Math.max(0,this.toastTime[i]-H)
+  }
   if(c0?.phase==='evening'){
    const target=c0.supper?1:c0.fireLit?.55:.16
    this.dusk=Math.min(target,this.dusk+H*.21)
    if(c0.fireLit)this.fireAge+=H
   }
+  this.chat.step(this)
   const j=this.journey
   if(c0?.phase==='morning'&&j.step(ps,inputs,canNet))return
+  if(j.stage==='pier'&&j.darts.impact)this.cue('dart')
   const invited=this.invited
   // A shared pickup can reveal a different action at the very same spot.
   // Never repurpose seat two's simultaneous press based on seat one's success.
@@ -314,15 +415,37 @@ export class World {
      if(c.cancel||c.pressed){
       if(c.pressed){p.kept++;tell(p,c0?.phase==='morning'?'Fish kept':'Kept for supper')}
       else tell(p,j.stage==='pier'?'Back in the lake':'Back in the river')
+      pack?.settle(p)
       p.f=null
      }
     }else if(c.cancel){p.f=null;tell(p,'Line in',1)}
     else{
      const help=!q.f&&inputs[q.index].net&&Math.hypot(p.x-q.x,p.z-q.z)<2.65
+     const rare=p.index===0&&pack?.special
+     if(rare&&(f.phase==='bite'||f.phase==='reel')){
+      f.age++
+      if(f.phase==='bite'&&c.pressed){f.phase='reel';f.age=0}
+      if(f.phase==='reel'){
+       f.reeling=c.act
+       if(c.act)f.distance=Math.max(.84,f.distance-H*3.26)
+       f.tension=c.act?.36:.085
+       f.stamina=(f.distance-.84)/(f.cast-.84)
+       if(f.distance<=.84){
+        p.f=null;pack.state.luck='show';pack.state.bait[0]=false
+        pack.age=0;this.cue('splash')
+        return
+       }
+      }
+      continue
+     }
      if(aiming(f)&&(f.phase!=='charge'||c.act))aimRod(f,c)
      const preparing=aiming(f),flying=f.phase==='flight'
      castStep(f,c,help,angle=>landingRange(p,angle),p.river?-1:1)
-     if(flying&&(f.phase as string)==='drift')j.splash(p)
+     if(flying&&(f.phase as string)==='drift'){
+      this.cue('splash')
+      if(rare)f.biteTicks=101
+      else j.splash(p)
+     }
      if(preparing&&f.phase==='flight'){p.which=f.kind;p.cm=f.cm;p.casts++}
      p.dir=f.bearing
      p.angle+=deltaAngle(p.angle,p.dir)*.28
@@ -334,7 +457,7 @@ export class World {
     continue
    }
    if(declined)continue
-   if(p.index===1&&intended&&this.camp!==c0){
+   if(p.index===1&&intended&&(this.camp!==c0||this.craft)){
     const now=this.interaction(p)
     if(now.kind!==intended.kind||('id' in now&&'id' in intended&&now.id!==intended.id))continue
    }

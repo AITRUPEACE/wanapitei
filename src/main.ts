@@ -1,5 +1,7 @@
+import {aimPoint} from './journey/darts.ts'
+import {effects} from './foley.ts'
 import {campSaves,resume,saveNames,morningStart} from './checkpoint.ts'
-import {views} from './river/views.ts'
+import {scenesAt} from './river/views.ts'
 import {journeyHUD,campNotice,campPrompt,storyHUD,toggleJournal} from './tripHUD.ts'
 import {createShow} from './places/show.ts'
 import {Devices,deviceKeys} from './input.ts'
@@ -12,12 +14,14 @@ function txt(n:string,s:string){const el=$(n);if(el.textContent!==s)el.textConte
 function html(n:string,s:string){const el=$(n);if(el.dataset.v!==s){el.innerHTML=s;el.dataset.v=s}}
 const world=new World(),devices=new Devices(),names=['Mish','Cris']
 const lake=$('lake') as HTMLAudioElement
-let sound=true
+const foley=effects()
+let lastEffect=0,sound=true
 lake.volume=.36
 function startSound(){
+ if(sound&&!document.hidden)foley.wake()
  if(sound&&!document.hidden&&lake.paused)lake.play().then(()=>$('sound').classList.remove('muted')).catch(()=>$('sound').classList.add('muted'))
 }
-function audioToggle(){sound=lake.paused;if(sound)startSound();else{lake.pause();$('sound').classList.add('muted')}}
+function audioToggle(){sound=lake.paused;if(sound)startSound();else{foley.mute();lake.pause();$('sound').classList.add('muted')}}
 function fullscreen(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
 let show:ReturnType<typeof createShow>
 let quality=1,statsOn=false,boot=false,mode:'title'|'play'|'pause'='title',guide=false
@@ -29,15 +33,16 @@ let resize:(q?:number)=>void=()=>{}
 const clock=fixedLoop(()=>{world.step(devices.edges);saves.track(world);devices.consume();ticks++})
 function menuUI(){
  if(show?.active)return
+ $('bubble').hidden=true
  $('confirmTrip').hidden=!confirming
  $('panel').hidden=mode==='play';$('menu').hidden=guide||confirming;$('help').hidden=!guide
  $('voyage').hidden=mode!=='play'||world.journey.stage!=='ride'
- $('ending').hidden=mode!=='play'||world.journey.stage!=='gift'
+ $('ending').hidden=mode!=='play'||world.journey.stage!=='gift'&&!world.tackle?.showing
  $('story').hidden=mode!=='play'||!world.shot
  $('hud').hidden=mode!=='play'||!!world.shot;$('pauseGame').hidden=mode!=='play'
  txt('title',mode==='title'?'Wanapitei':'Paused')
  const saved=saves.saved
- txt('subtitle',mode==='title'?(saved?'Saved trip  ·  '+saveNames[saved.spawn]:'Down the river  ·  v0.5'):'Take your time')
+ txt('subtitle',mode==='title'?(saved?'Saved trip  ·  '+saveNames[saved.spawn]:'Down the river  ·  v0.6'):'Take your time')
  txt('resolution',['Pixel','Classic','Sharp'][quality])
  const padCount=devices.slots.filter(k=>k!==null).length
  html('places','Our places <span>'+(padCount?'View':'T')+'</span>')
@@ -100,7 +105,7 @@ function shortcut(){
  }
 }
 $('quick').onclick=shortcut
-$('return').onclick=()=>{if(mode==='play'&&world.journey.stage==='gift')devices.tapped.add('KeyX')}
+$('return').onclick=()=>{if(mode==='play'&&(world.journey.stage==='gift'||world.tackle?.showing))devices.tapped.add('KeyX')}
 $('restart').onclick=()=>confirmTrip(true)
 $('confirmYes').onclick=restartTrip
 $('confirmNo').onclick=()=>confirmTrip(false)
@@ -129,18 +134,19 @@ $('resetPads').onclick=()=>{devices.reset();lost='';guide=false;menuUI()}
 for(const i of [0,1]){
  $('seats').insertAdjacentHTML('beforeend','<div class="seat p'+i+'" id="seat'+i+'"><div class="stick"><svg><use href="#controller"/></svg><span class="nub" id="nub'+i+'"></span></div><div><b>'+names[i]+'</b><small id="device'+i+'"></small></div></div>')
  $('tags').insertAdjacentHTML('beforeend','<div class="tag p'+i+'" id="tag'+i+'">'+names[i]+'</div><div class="bite" hidden id="bite'+i+'"></div>')
- $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="action" id="act'+i+'"></div><div id="work'+i+'" class="work" hidden><i></i></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
+ $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="dartboard" id="dart'+i+'" hidden><i></i></div><div class="action" id="act'+i+'"></div><div id="work'+i+'" class="work" hidden><i></i></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
 }
+const views=()=>scenesAt(world.journey.stage)
 function lookAt(i:number){
- if(!world.camp||mode!=='play'||world.shot||world.journey.stage!=='bank')return
+ if(!world.camp||mode!=='play'||world.shot||world.tackle?.showing||!views().length)return
  if(i>=0&&overlook<0)world.pause()
  overlook=i
  devices.clear();devices.armPlay()
  clock(0,true);snap=true
 }
 $('look').onclick=()=>lookAt(0)
-$('previousView').onclick=()=>lookAt((overlook+views.length-1)%views.length)
-$('nextView').onclick=()=>lookAt((overlook+1)%views.length)
+$('previousView').onclick=()=>lookAt((overlook+views().length-1)%views().length)
+$('nextView').onclick=()=>lookAt((overlook+1)%views().length)
 $('closeView').onclick=()=>lookAt(-1)
 const gameKeys=new Set(deviceKeys.flat())
 addEventListener('keydown',e=>{
@@ -166,7 +172,7 @@ addEventListener('keydown',e=>{
   if(k==='Tab'||e.target instanceof HTMLButtonElement&&k==='Enter')return
   e.preventDefault()
   if(e.repeat)return
-  if(k==='ArrowLeft'||k==='ArrowRight')lookAt((overlook+(k==='ArrowLeft'?-1:1)+views.length)%views.length)
+  if(k==='ArrowLeft'||k==='ArrowRight')lookAt((overlook+(k==='ArrowLeft'?-1:1)+views().length)%views().length)
   else if(k==='KeyI'||k==='Escape'||k==='Space'||k==='Enter')lookAt(-1)
   return
  }
@@ -180,7 +186,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyM')audioToggle()
  else if(k==='KeyV')fullscreen()
  else if(k==='KeyQ'&&mode==='title'&&!guide)change('play',true)
- else if(k==='KeyL'&&mode==='play'&&world.camp&&!world.shot)toggleJournal()
+ else if(k==='KeyL'&&mode==='play'&&world.camp&&!world.shot&&!world.tackle?.showing)toggleJournal()
  else if((k==='Space'||k==='Enter')&&mode==='play'&&world.shot)forward()
  else if(k==='KeyH')controls()
  else if(k==='KeyP'||k==='Escape')pause()
@@ -196,7 +202,7 @@ addEventListener('pointerup',()=>{if(document.activeElement instanceof HTMLButto
 function suspend(){
  if(show?.active)show.stop()
  devices.clear();if(mode==='play')change('pause')
- if(document.hidden){lake.pause();$('sound').classList.add('muted')}
+ if(document.hidden){foley.mute();lake.pause();$('sound').classList.add('muted')}
 }
 addEventListener('blur',suspend)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
@@ -235,10 +241,10 @@ function poll(){
   if(menu)pause()
   else if(overlook>=0){
    if(back||ok||view)lookAt(-1)
-   else if(skip)lookAt((overlook+skip+views.length)%views.length)
+   else if(skip)lookAt((overlook+skip+views().length)%views().length)
    devices.consume()
   }else if(view&&world.camp&&!world.shot)lookAt(0)
-  else if(flip&&world.camp&&!world.shot)toggleJournal()
+  else if(flip&&world.camp&&!world.shot&&!world.tackle?.showing)toggleJournal()
  }else if(help){controls()}else{
   if(flip)swap()
   if(free&&mode==='title')change('play',true)
@@ -246,8 +252,30 @@ function poll(){
  }
  if(mode!=='play')menuUI()
 }
+function speech(heads:{x:number,y:number}[]){
+ const bubble=$('bubble'),line=world.chat.speaking(world)
+ bubble.hidden=!line||!heads.length||!$('list').hidden&&world.journey.stage!=='ride'
+ if(!line||bubble.hidden)return
+ const [seat,words]=line
+ const head=heads[seat],peer=heads[1-seat]
+ const raft=world.journey.stage==='ride'
+ txt('speaker',names[seat]);txt('words',words)
+ bubble.className='p'+seat
+ const width=bubble.offsetWidth,high=bubble.offsetHeight
+ const gap=raft?innerHeight*.012:innerHeight*.055
+ const sign=head.x<peer.x?-1:1
+ const x=clamp(head.x+sign*width*.21,width/2+12,innerWidth-width/2-12)
+ let y=head.y-gap
+ if(!raft&&Math.abs(x-peer.x)<width*.5+innerHeight*.05&&peer.y<head.y&&head.y-peer.y<high)y=peer.y-gap
+ const below=y-high<innerHeight*.132
+ bubble.classList.toggle('below',below)
+ bubble.style.setProperty('--tail',clamp(head.x-x+width*.5,21,width-21)+'px')
+ bubble.style.left=x+'px'
+ bubble.style.top=(below?Math.min(innerHeight*.75-high,head.y+innerHeight*.174):y-high)+'px'
+}
 function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>){
  const anyPad=devices.slots.some(slot=>slot!==null)
+ speech(data.heads)
  if(storyHUD(world,anyPad)||journeyHUD(world,anyPad))return
  const ps=world.ps
  const joined=Math.abs(data.heads[0].x-data.heads[1].x)<innerWidth*.058&&Math.abs(data.heads[0].y-data.heads[1].y)<innerHeight*.049
@@ -263,7 +291,8 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
   const meter=$('meter'+i),line=$('line'+i),detail=$('detail'+i)
   const bar=$('bar'+i),fill=$('fill'+i),fight=$('fight'+i)
   const atRod=!!f&&aiming(f),reel=f?.phase==='reel'
-  const direction=f?cue(f):0,mark=!!(f&&(atRod||f.phase==='bite'||reel&&direction))
+  const special=i===0&&world.tackle?.special
+  const direction=f&&!special?cue(f):0,mark=!!(f&&(atRod||f.phase==='bite'||reel&&direction))
   bite.hidden=!mark
   if(mark&&f){
    const other=data.floats[1-i]
@@ -286,10 +315,17 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
    }
   }else if(bite.dataset.v)delete bite.dataset.v
   txt('count'+i,String(p.caught))
-  txt('keys'+i,f&&!atRod&&f.phase!=='land'?'·  '+f.distance.toFixed(1)+' m out':pad?'• Xbox':i?'• WASD':'• Arrows')
+  txt('keys'+i,world.tackle&&!f&&world.journey.stage!=='room'?(world.tackle.state.bait[i]?'· Hook baited':'· No bait'):f&&!atRod&&f.phase!=='land'?'·  '+f.distance.toFixed(1)+' m out':pad?'• Xbox':i?'• WASD':'• Arrows')
   const card=$('card'+i)
   card.classList.toggle('pad',pad);card.classList.toggle('active',atRod||reel)
   meter.hidden=!atRod&&!reel;fight.hidden=!reel;detail.hidden=!reel
+  const sight=$('dart'+i),aim=world.journey.darts.aim[i]
+  sight.hidden=!aim
+  if(aim){
+   const pos=aimPoint(aim)
+   const dart=sight.firstElementChild as HTMLElement
+   dart.style.left=(50+pos.x*103)+'%';dart.style.top=(50-pos.y*103)+'%'
+  }
   const work=$('work'+i)
   work.hidden=!p.work
   if(p.work)(work.firstElementChild as HTMLElement).style.width=(100*p.work.ticks/p.work.total)+'%'
@@ -300,10 +336,18 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
     action=(f.phase==='charge'?'Release '+use+' to cast':aim+' · Hold '+use)+'<span class="back">'+back+' Back</span>'
     bar.classList.remove('strain')
     fill.style.width=f.power*100+'%';fill.style.background='var(--color)'
+   }else if(special&&(f.phase==='bite'||reel)){
+    action='Hold '+use+(reel?' Reel it in…':' Something’s glinting!')
+    fight.hidden=true
+    if(reel){
+     txt('detail'+i,'Line in')
+     fill.style.width=(1-f.stamina)*100+'%';fill.style.background='var(--gold)'
+    }
    }else if(f.phase==='flight')action='Casting…'
    else if(f.phase==='drift')action='Watch for the splash '+back+' Back'
    else if(f.phase==='bite')action=use+(world.journey.hooked===i?' Reel in the float!':' Bite! Hook it!')
    else if(reel){
+    txt('detail'+i,'Tension')
     const ease=f.ease||f.recovery>0
     let steer=direction?(direction<0?'← Lean left':'Lean right →'):'↑ Lift rod'
     if(f.recovery>0)steer='↓ Lower rod'
@@ -347,19 +391,24 @@ async function launch(){
   if(show.active){show.draw(dt);requestAnimationFrame(loop);return}
   const playing=mode==='play'&&overlook<0
   $('sights').hidden=overlook<0
-  $('look').hidden=!playing||!world.camp||!!world.shot||world.journey.stage!=='bank'
+  $('look').hidden=!playing||!world.camp||!!world.shot||!!world.tackle?.showing||!views().length
   if(overlook>=0){
    $('hud').hidden=true
-   txt('sight',views[overlook].name)
+   txt('sight',views()[overlook].name)
    txt('closeView',devices.slots.some(i=>i!==null)?'Back · B':'Back · I')
   }
   const lastShot=world.shot
   const {alpha}=clock(t,!playing)
+  if(lastEffect!==world.effectCount){
+   lastEffect=world.effectCount
+   if(sound&&playing&&world.effect&&!lake.paused)foley.play(world.effect)
+  }
   if(lastShot!==world.shot)snap=true
   if(mode!=='pause')ambient+=dt
   const out=view.draw(dt,ambient,playing?alpha:1,mode==='title',snap,overlook)
   snap=false
   if(playing)paintHUD(out)
+  else $('bubble').hidden=true
   if(__TEST__)(globalThis as any).wan={world,devices,mode,out,guide,ticks,shot:show.seek,look:lookAt}
   elapsed+=dt;frames++
   if(elapsed>.5){

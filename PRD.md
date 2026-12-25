@@ -2,7 +2,13 @@
 
 **Product requirements for the first complete, local two-player trip**
 
-Baseline v0.2.1 · v0.4.0 through river terrain and saves · Owner Cris · Working budget 60 developer hours
+Baseline v0.2.1 · v0.6.0 through the camper and campcraft pass · Owner Cris · Working budget 60 developer hours
+
+## The living campsite
+
+- Keep the written conversations offline and editable independently of their triggers. Let the speaker’s bubble follow them. Protect bites, tense reeling, invitations and reveals from chatter. Carry completed exchanges across saves. A short paddle exchange may play on the ride.
+- After Mish lands and keeps or releases a first fish, her next cast can bring up a unique find. Never consume that event on another player’s cast, camera change, aim cancellation or an interrupted retrieval. Preserve both fish counts. Hold for a deliberate confirmation by Mish. The public scene uses a wishing star. Leave the camper compass as a separate ending.
+- Keep side interactions optional. Dart scores are local to each seat and the current session. The scenic camera offers five angles at the dock and three more inside. The hammock, map, book and mugs reward looking around.
 
 ## What the players should remember
 
@@ -12,7 +18,7 @@ The first release should feel like spending one unhurried evening together. The 
 
 ## Where to start
 
-Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **v0.5.0 connects M1–M6.** Choose Our trip to play the evening and continue downstream. A fresh title screen offers Start at dawn for travel testing. Physical controller and TV checks remain open. During play use Y or L to open the camp list. Press I or View in play and step left once to compare the rock point, pool, clearing and crossing from above. Board the inflatable at the upstream marker. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
+Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **v0.6.0 connects M1–M6 and adds shared camp construction, dialogue and bait.** Choose Our trip to play the evening and continue downstream. A fresh title screen offers Start at dawn for travel testing. Physical controller and TV checks remain open. During play use Y or L to open the camp list. Press I or View in play and step left once to compare the rock point, pool, clearing and crossing from above. Board the inflatable at the upstream marker. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
 
 | Area | Baseline in v0.4.0 | Trip goals |
 | --- | --- | --- |
@@ -35,9 +41,9 @@ Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks.
 
 Begin with the sound of water and the low stone ring between two trunks. Pull up to the normal play camera in at most four seconds. Both players can skip. Show a single next action when one is nearby. A compact camp list opens on demand. Allow either player to fish immediately while the other sets up.
 
-1. **Pitch camp.** Place two rolled tents in the clearing. Hold A for 0.8 seconds at either roll to unfold it in place. Either player can pitch both. The second player can help by pitching the other tent. Never require simultaneous holds. Show the footprint beforehand so a newly erected tent cannot trap a camper.
-2. **Light the ring.** Pick up two distinct pieces of dry wood. Add them to the shared supply immediately. Near the stone ring, hold A for one second to strike the packed flint and steel. Show sparks, flame, then amber light on the chairs. Releasing early costs nothing. The fire stays lit through supper. Put it out in the sleep transition.
-3. **Catch and cook.** Either player may keep a catch and either may cook it. One kept fish at the lit fire makes supper for two. One action consumes one fish. Release is always allowed. If all fish were released, offer another cast. Display the sizzling pan and two plates while keeping the river accessible.
+1. **Pitch camp.** Hold the action for 37 ticks at a tent roll. Hold for 44 ticks by each of two pegs. The canvas rises in stages. Each player can work on a different corner, with one shared completion per peg. Keep both routes around the tents open.
+2. **Build the fire.** Gather three pairs of stones from four places and two distinct bundles of two logs. Each finished placement adds one piece. Each player can tap to place one or hold to build a layer. The six stones precede the four logs. The two layers and the flint each require a new press. Strike flint for one second. Releasing early costs nothing.
+3. **Catch and cook.** Take a worm from either foam box, each starting at 12. Each seat has one hook. Cancelling preserves the worm and both boxes travel to the dock. Empty boxes offer a way to look for more. Hold at the lit fire for 112 ticks to cook one kept fish for two. Show the pan, steam, then two plates. Offer an optional shared marshmallow moment.
 4. **Rest.** After both tents and supper, offer “Stay a little longer” and “Sleep until morning” at the tent area. Both seats must accept using separate fresh presses, in either order. A partner who is fishing sees a pending invitation and keeps control of the rod. B backs out. On acceptance, fade to two lights under canvas, a quiet night sky and morning mist. No automatic departure.
 
 ### Morning • Little boat, big water
@@ -86,7 +92,7 @@ The current cameras are inspiration and reusable paths. The miniature and actual
 
 **Story and shots.** Add chapter triggers to progress events. Use typed shot lists like `src/places/timeline.ts` with camera and target points, duration, caption and an explicit end event. Do not run gameplay updates during a modal shot. Skip and normal completion must commit exactly once and place both players in the same safe state. Keep the preview independent of story progression. Release set-specific buffers and textures on disposal or reuse a bounded cache. No video downloads.
 
-**Recovery.** The first two versioned checkpoints are supper and dawn. Add checkpoints at launch, on docking, after key retrieval and before the final interaction. Save only stable story data and safe spawn IDs. Never serialize live gamepad indices, pending votes, held input, rod states or a running camera shot. Resume to the last safe place. Check storage with try/catch, validate versions and values, ignore corrupt data and keep the game playable if saving is unavailable. Show a discreet “This trip is in memory only” notice when necessary. Offer restart with confirmation. Clear votes on pause, disconnection, cancellation or scene change.
+**Recovery.** Start saving at the first pickup or completed step. Validate material conservation, stake masks, box counts and hook state. Persist the last completed action and heard exchanges. Resume a paused find at its close-up until acknowledged. Preserve earlier supper and dawn saves. Add checkpoints at launch, on docking, after key retrieval and before the final interaction. Save only stable story data and safe spawn IDs. Never serialize live gamepad indices, pending votes, held input, rod states or a running camera shot. Resume to the last safe place. Check storage with try/catch, validate versions and values, ignore corrupt data and keep the game playable if saving is unavailable. Show a discreet “This trip is in memory only” notice when necessary. Offer restart with confirmation. Clear votes on pause, disconnection, cancellation or scene change.
 
 ## Work orders and estimates
 

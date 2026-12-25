@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {porch} from './porch.ts'
 import {Batch,v,solid,flat} from '../art.ts'
 import {setting,dice,greens,tree,trunk,specks,twoSided} from './woods.ts'
 
@@ -34,6 +35,9 @@ export function trailer(){
   rect(0,0,.024,w+.067,h-.052,espresso);rect(0,0,.026,w-.018,h+.05,espresso)
   rect(0,0,.054,w-.05,h-.052,0x284448)
   rect(0,.14*h,.058,w-.079,h*.54,0x385858)
+  // A sliver of warm sky reflected in the upper sash.
+  rect(-.07*w,.354*h,.071,.537*w,.039*h,0x527574)
+  rect(.15*w,.298*h,.072,.256*w,.02*h,0x788c7f)
   for(const k of [-1,1]){
    rect(k*w*.401,h*.12,.067,w*.126,h*.683,0xf2d8a6)
    rect(k*w*.334,h*.223,.072,w*.051,h*.488,0xc4a57c)
@@ -78,6 +82,11 @@ export function trailer(){
  details.bar(v(4.47,.519,.246),v(4.325,2.505,.18),.032,0x966137)
  details.oval(4.444,.883,.24,.052,.417,.163,0xba834c,0,0,.11)
  details.oval(4.33,2.413,.173,.04,.066,.094,0xd19754)
+ // The paddle and a small burst of rays at the nose of the trailer.
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4
+  details.box(3.699,2.805+.078*Math.sin(a),.036+.078*Math.cos(a),.016,.028,.083,teal,0,-a)
+ }
  const canopy=new Batch()
  // Canvas canopy with folding arms, scalloped valance and small brass bell.
  for(let i=0;i<26;i++){
@@ -93,7 +102,11 @@ export function trailer(){
  canopy.bar(v(2.59,2.52,3.89),v(2.59,2.226,3.89),.009,espresso)
  canopy.cyl(2.59,2.189,3.89,.044,.083,.115,0xdba753)
  canopy.oval(2.59,2.116,3.89,.023,.025,.023,0xb77c33)
- for(let i=0;i<12;i++)canopy.oval(-2.94+.497*i,2.38,3.909,.032,.051,.032,0xffed9d)
+ for(let i=0;i<12;i++){
+  const x=-2.94+.497*i
+  canopy.cyl(x,2.381,3.911,.022,.026,.118,0x533328,6)
+  canopy.oval(x,2.298,3.912,.044,.069,.044,0xffe392)
+ }
  // The guitar case lives against the front right corner.
  for(const [dy,r,h] of [[.289,.238,.286],[.539,.17,.169],[.839,.092,.394],[1.21,.101,.167]]){
   details.oval(3.993-.182*dy,dy,1.22,r,h,.114,0x754330,.64,0,.13)
@@ -119,6 +132,12 @@ export function trailer(){
   details.box(x,.602,2.69,.657,.136,.59,0x45829c)
   for(let j=-3;j<=3;j++)details.box(x+j*.089,.968,2.329,.089,.794,.134,j%2?0x4d899e:0x7eb3c3,0,-.206)
  }
+ for(const d of [-1,1]){
+  const x=-1.23+.161*d
+  details.cyl(x,1.016,3.08,.073,.073,.016,cream,10)
+  details.cyl(x,1.025,3.08,.061,.061,.009,0x523429,10)
+  details.oval(x+d*.075,.941,3.08,.047,.041,.016,cream)
+ }
  details.cyl(-1.23,.533,3.08,.054,.113,.651,espresso)
  details.cyl(-1.23,.821,3.08,.354,.36,.078,0x347385,14)
  for(const k of [-1,1])details.cyl(-1.23+.161*k,.936,3.08,.072,.062,.152,k>0?0xe86c41:0xffdf9e)
@@ -128,7 +147,7 @@ export function trailer(){
  }
  return model
 }
-export function hammock(b:Batch){
+export function hammock(b:Batch,board=b){
  const point=(u:number,w:number)=>[u*3.78-7.59, .79+3.63*(u-.5)**2+.13*Math.abs(w)*Math.sin(u*3.14),3.73+w*.62*Math.sin(u*3.14)-u*.33]
  const stripes=[0x983434,0xfaf0d4,0x532b2b,0xf4d1a3,0xb94239,0xb54131,0xe2a07e]
  for(let i=0;i<28;i++)for(let j=0;j<12;j++){
@@ -137,13 +156,13 @@ export function hammock(b:Batch){
   const c=j===1||j===10?(i%2?0x392525:0xffeed5):stripes[Math.min(j,11-j)]
   b.tri(l,r,t,c);b.tri(l,t,s,c)
  }
- b.box(-7.46,1.728,3.989,.993,1.096,.123,0x25212a)
+ board.box(-7.46,1.728,3.989,.993,1.096,.123,0x25212a)
  for(const [rad,z,color]of [[.465,4.06,0xd6b672],[.398,4.076,0x1f2923],[.146,4.094,0xc34424],[.069,4.11,0x527252]])
-  b.cyl(-7.46,1.728,z,rad,rad,.018,color,20,0,Math.PI/2)
+  board.cyl(-7.46,1.728,z,rad,rad,.018,color,20,0,Math.PI/2)
  for(let i=0;i<10;i++){
   const a=i*Math.PI/5
   const edge=(d:number)=>[-7.46+.369*Math.sin(a+d),1.728+.369*Math.cos(a+d),4.092]
-  b.tri([-7.46,1.728,4.092],edge(.135),edge(-.135),0xf0c582)
+  board.tri([-7.46,1.728,4.092],edge(.135),edge(-.135),0xf0c582)
  }
 }
 export function clearing(){
@@ -166,6 +185,6 @@ export function clearing(){
  wood.bar(v(-8.4,.18,5.61),v(-2.49,.19,5.35),.164,0xe6d3ac,.139,8)
  for(let i=0;i<11;i++)wood.bar(v(-8.34+i*.49,.18,5.61-i*.022),v(-8.31+i*.49,.18,5.61-i*.022),.166,0x613f2e,.167,7)
  const float=specks(scene)
- scene.add(ground.mesh(solid,false),wood.mesh(),grass.mesh(twoSided,false),trailer())
+ scene.add(ground.mesh(solid,false),wood.mesh(),grass.mesh(twoSided,false),trailer(),porch())
  return {scene,update:float}
 }

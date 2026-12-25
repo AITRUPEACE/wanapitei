@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,flat,occluders,place,solid,v} from './art.ts'
+import {craftArt} from './craftArt.ts'
 import {canRest} from './trip.ts'
 import {FIRE,tents,traySpot,woodPiles,type World} from './sim.ts'
 
@@ -75,6 +76,7 @@ function glint(){
 }
 
 export function campGear(scene:T.Scene,world:World){
+ const setup=craftArt(scene,world,glint)
  const tray=tableside(),pan=skillet()
  const steam=new T.InstancedMesh(new T.OctahedronGeometry(1),
   new T.MeshBasicMaterial({color:0xffedce,transparent:true,opacity:.54,depthWrite:false}),14)
@@ -117,29 +119,36 @@ export function campGear(scene:T.Scene,world:World){
 
  return (t:number)=>{
   const c=world.camp,evening=c?.phase==='evening',sleep=world.shot==='sleep'
+  setup(t)
+  const kit=evening?world.craft:null
   let shadows=false
   plots.forEach(({tent,roll,hint,window,lamp,wood,star},i)=>{
    const built=!c||c.tents[i]
-   const work=world.ps.find(p=>p.work?.kind==='pitch'&&p.work.id===i)?.work
+   const work=world.ps.find(p=>(p.work?.kind==='pitch'||p.work?.kind==='unroll')&&p.work.id===i)?.work
    const progress=work?work.ticks/work.total:0
-   const raised=built||progress>.08
+   const open=kit?.opened(i)
+   const raised=built||!!open||progress>.08
+   const pegs=kit?Number(kit.pinned(i*2))+Number(kit.pinned(i*2+1)):0
    if(tent.visible!==raised||tent.castShadow!==built||wood.visible!==(!!c&&!c.wood[i]))shadows=true
    tent.visible=raised;tent.castShadow=built
-   tent.scale.y=built?1:.06+progress*.94
+   tent.scale.y=built?1:kit?.06+.21*(open?1:progress)+pegs*.34:.06+progress*.94
    roll.visible=!raised
-   hint.visible=!!c&&evening&&(!built&&!work||canRest(c))
+   hint.visible=!!c&&evening&&(!built&&!open&&!work||canRest(c))
    hint.position.set(0,(built?1.92:.96)+.096*Math.sin(t*2.65+i),.08)
    window.visible=!!sleep
    lamp.intensity=sleep?2.94+Math.sin(i+t*3.1)*.12:world.dusk*.82
    wood.visible=star.visible=!!c&&!c.wood[i]
    star.position.set(wood.position.x,.39+.99+.106*Math.sin(t*3+i),wood.position.z)
   })
-  fireHint.visible=!!c&&evening&&c.wood.every(Boolean)&&(!c.fireLit||!c.supper&&world.stock>0)
+  fireHint.visible=!!c&&evening&&(kit?!!(kit.stock||kit.state.ring===6&&c.wood.some(Boolean)):c.wood.every(Boolean))&&(!c.fireLit||!c.supper&&world.stock>0)
   fireHint.position.set(FIRE[0],(c?.fireLit?2.15:1.31)+Math.sin(t*3.3)*.092,FIRE[1])
   bulbs.visible=world.dusk>.26||sleep
-  stack.visible=!c||!!(evening&&!c.supper&&c.wood.some(Boolean))
-  tray.visible=pan.visible=!!(evening&&c.supper)
-  steam.visible=pan.visible&&world.meal>0
+  stack.visible=!c||!!(!kit&&evening&&!c.supper&&c.wood.some(Boolean))
+  tray.visible=!!(evening&&c.supper)
+  const grill=world.ps.find(p=>p.work?.kind==='grill')?.work
+  pan.visible=!!grill||tray.visible&&(!kit||world.meal>0)
+  pan.rotation.z=grill?.075*Math.sin(grill.ticks*.21):0
+  steam.visible=!!grill||pan.visible&&world.meal>0
   if(steam.visible){
    for(let i=0;i<steam.count;i++){
     const a=(t*.71+i*.231)%1
