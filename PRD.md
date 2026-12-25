@@ -12,9 +12,9 @@ The first release should feel like spending one unhurried evening together. The 
 
 ## Where to start
 
-Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **M1–M3 are implemented in v0.4.0.** Choose Our trip to play through the first evening and keep fishing at dawn. During play use Y or L to open the camp list. Press I or View in play and step left once to compare the rock point, pool, clearing and crossing from above. M4 begins at the moored inflatable. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
+Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **v0.5.0 connects M1–M6.** Choose Our trip to play the evening and continue downstream. A fresh title screen offers Start at dawn for travel testing. Physical controller and TV checks remain open. During play use Y or L to open the camp list. Press I or View in play and step left once to compare the rock point, pool, clearing and crossing from above. Board the inflatable at the upstream marker. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
 
-| Area | In v0.4.0 | Needed for the trip |
+| Area | Baseline in v0.4.0 | Trip goals |
 | --- | --- | --- |
 | Players | Two independent seats, rounded procedural campers, shared adaptive camera, keyboard and controller paths | Retain player identity across chapters. Reuse the two-seat rest vote pattern for boarding. |
 | Fishing | Direction, hold for range, bites, rod pressure, drag, partner net, keep or release, cook | Preserve feel and shared supper. Add dock retrieval. |

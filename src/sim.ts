@@ -1,3 +1,4 @@
+import {Journey,pierValid,pierProps,roomValid,type TravelAction} from './journey/story.ts'
 import {bridge,crossing,first,last,arrivals,bankHeight,campSolids,chairs,FIRE,inRiver,byMooring,obstacles,onBank,openBank,riverEdge,tents,traySpot,woodPiles} from './river/layout.ts'
 export {chairs,FIRE,tents,traySpot,woodPiles} from './river/layout.ts'
 import {applyCamp,canRest,newCamp,type Camp,type CampEvent,type Seat} from './trip.ts'
@@ -15,6 +16,7 @@ export const shotTicks={arrival:180,sleep:360}
 export type Interlude = keyof typeof shotTicks | 'dawn'
 export type Work = {kind:'pitch'|'ignite',id:Seat,ticks:number,total:number}
 export type Interaction = {kind:'pitch'|'collect',id:Seat}
+ | {kind:TravelAction}
  | {kind:'stones'|'ignite'|'cook'|'gather'|'catch'|'supper'|'rest'|'answer'|'waiting'
         |'rod'|'net'|'walk'|'water'|'fire'}
 export const forest=[[-6.3,-2.8,1.07],[-6.82,-5.56,.76],[-9.6,-2.45,.95],[4.97,-3.7,.96],[6.55,-1.44,.64],[8.7,-4.3,.91],[.96,-7.53,.95],[-2.93,-7.5,.88]]
@@ -140,6 +142,7 @@ function tell(p:Angler,msg:string,sec=2){p.toast=msg;p.ttl=sec}
 export class World {
  ps=[actor(0,...arrivals[0]),actor(1,...arrivals[1])]
  time=0; cooked=0; meal=0
+ journey=new Journey()
  camp:Camp|null=null
  shot:Interlude|null=null
  shotTick=0
@@ -201,7 +204,12 @@ export class World {
   const ordinary=actionHere(p)
   const stones=crossing(p.x,p.z)
   if(!c)return {kind:ordinary}
-  if(c.phase==='morning')return {kind:stones?'stones':ordinary==='fire'?'walk':ordinary}
+  if(c.phase==='morning'){
+   const action=this.journey.action(p)
+   if(action)return {kind:action}
+   if(this.journey.stage==='room')return {kind:'walk'}
+   return {kind:p.river&&stones?'stones':ordinary==='fire'?'walk':ordinary}
+  }
   if(this.invited)return {kind:c.restVotes[p.index]?'waiting':'answer'}
   if(stones)return {kind:'stones'}
   const dist=([x,z]:number[])=>Math.hypot(p.x-x,p.z-z)
@@ -270,6 +278,7 @@ export class World {
  }
 
  pause(){
+  this.journey.cancel()
   for(const p of this.ps){p.work=null;if(p.f)setRodAside(p.f)}
   if(this.invited)this.changeCamp({kind:'cancelRest'})
  }
@@ -282,6 +291,8 @@ export class World {
    this.dusk=Math.min(target,this.dusk+H*.21)
    if(c0.fireLit)this.fireAge+=H
   }
+  const j=this.journey
+  if(c0?.phase==='morning'&&j.step(ps,inputs,canNet))return
   const invited=this.invited
   // A shared pickup can reveal a different action at the very same spot.
   // Never repurpose seat two's simultaneous press based on seat one's success.
@@ -292,6 +303,7 @@ export class World {
   for(const p of ps){
    const c=inputs[p.index],q=ps[1-p.index]
    p.px=p.x;p.pz=p.z;p.limited=false;p.ttl=Math.max(0,p.ttl-H)
+   if(j.waiting===p.index||(j.consumed&(1<<p.index))!==0){p.help=false;p.vx=p.vz=0;continue}
    p.help=!!canNet(p,q)&&c.net
    if(p.f){
     const f=p.f
@@ -300,16 +312,17 @@ export class World {
      f.age++
      if(f.age<=24)continue
      if(c.cancel||c.pressed){
-      if(c.pressed){p.kept++;tell(p,'Kept for supper')}
-      else tell(p,'Back in the river')
+      if(c.pressed){p.kept++;tell(p,c0?.phase==='morning'?'Fish kept':'Kept for supper')}
+      else tell(p,j.stage==='pier'?'Back in the lake':'Back in the river')
       p.f=null
      }
     }else if(c.cancel){p.f=null;tell(p,'Line in',1)}
     else{
      const help=!q.f&&inputs[q.index].net&&Math.hypot(p.x-q.x,p.z-q.z)<2.65
      if(aiming(f)&&(f.phase!=='charge'||c.act))aimRod(f,c)
-     const preparing=aiming(f)
+     const preparing=aiming(f),flying=f.phase==='flight'
      castStep(f,c,help,angle=>landingRange(p,angle),p.river?-1:1)
+     if(flying&&(f.phase as string)==='drift')j.splash(p)
      if(preparing&&f.phase==='flight'){p.which=f.kind;p.cm=f.cm;p.casts++}
      p.dir=f.bearing
      p.angle+=deltaAngle(p.angle,p.dir)*.28
@@ -349,17 +362,20 @@ export class World {
     x=lane+clamp(x-lane,-.335,.335)
    }
    // Resolve contacts on the ground plane. Project a blocked step onto the nearest tangent.
-   if(!valid(x,z,p.river)){
-    for(const [tx,tz,radius] of p.river?obstacles:blockers){
+   const legal=(u:number,v:number)=>j.stage==='pier'?pierValid(u,v,shore(u)):
+      j.stage==='room'?roomValid(u,v):valid(u,v,p.river)
+   if(!legal(x,z)){
+    const solids=j.stage==='pier'?pierProps:j.stage==='room'?[]:p.river?obstacles:blockers
+    for(const [tx,tz,radius] of solids){
      const len=Math.hypot(x-tx,z-tz)
      if(len<radius+.243&&len>0){
       x=tx+(x-tx)/len*(radius+.245)
       z=tz+(z-tz)/len*(radius+.245)
      }
     }
-    if(!valid(x,z,p.river)){
-     if(valid(p.x+dx,p.z,p.river)){x=p.x+dx;z=p.z}
-     else if(valid(p.x,p.z+dz,p.river)){x=p.x;z=p.z+dz}
+    if(!legal(x,z)){
+     if(legal(p.x+dx,p.z)){x=p.x+dx;z=p.z}
+     else if(legal(p.x,p.z+dz)){x=p.x;z=p.z+dz}
      else {x=p.x;z=p.z}
     }
    }

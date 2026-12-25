@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import {resolve} from 'node:path'
 import {readFileSync as read, writeFileSync as write} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 
@@ -6,8 +7,11 @@ const data = path => read(path).toString('base64')
 const source = path => read(path,'utf8').replaceAll('\r\n','\n')
 
 // Both release builds and local previews use the same offline bundle.
-export async function buildGame(test = false) {
+export async function buildGame(test = false, personal = false) {
   const result = await build({
+    plugins: personal ? [{name:'local-keepsake',setup(plugin){
+      plugin.onResolve({filter:/\/token\.ts$/},()=>({path:resolve('private/token.ts')}))
+    }}] : [],
     entryPoints:['src/main.ts'], bundle:true, minify:true, format:'iife', target:'es2021',
     write:false, legalComments:'none', define:{__TEST__:String(test)}
   })
@@ -31,7 +35,8 @@ export async function buildGame(test = false) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const test=process.argv.includes('--test')
-  const html=await buildGame(test)
-  write(test?'test.html':'Wanapitei.html',html)
+  const personal=process.argv.includes('--personal')
+  const html=await buildGame(test,personal)
+  write(personal?(test?'private/test.html':'private/Wanapitei-Christmas.html'):test?'test.html':'Wanapitei.html',html)
   console.log('Offline build', Buffer.byteLength(html),'bytes')
 }

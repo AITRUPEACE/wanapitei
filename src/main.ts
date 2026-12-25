@@ -1,6 +1,6 @@
-import {campSaves,resume} from './checkpoint.ts'
+import {campSaves,resume,saveNames,morningStart} from './checkpoint.ts'
 import {views} from './river/views.ts'
-import {campNotice,campPrompt,storyHUD,toggleJournal} from './tripHUD.ts'
+import {journeyHUD,campNotice,campPrompt,storyHUD,toggleJournal} from './tripHUD.ts'
 import {createShow} from './places/show.ts'
 import {Devices,deviceKeys} from './input.ts'
 import {World,species,canNet,waterHere,actionHere,clamp} from './sim.ts'
@@ -31,16 +31,20 @@ function menuUI(){
  if(show?.active)return
  $('confirmTrip').hidden=!confirming
  $('panel').hidden=mode==='play';$('menu').hidden=guide||confirming;$('help').hidden=!guide
+ $('voyage').hidden=mode!=='play'||world.journey.stage!=='ride'
+ $('ending').hidden=mode!=='play'||world.journey.stage!=='gift'
  $('story').hidden=mode!=='play'||!world.shot
  $('hud').hidden=mode!=='play'||!!world.shot;$('pauseGame').hidden=mode!=='play'
  txt('title',mode==='title'?'Wanapitei':'Paused')
  const saved=saves.saved
- txt('subtitle',mode==='title'?(saved?'Saved trip  ·  '+(saved.spawn==='bank'?'Morning':'After supper'):'One night on the river  ·  v0.4'):'Take your time')
+ txt('subtitle',mode==='title'?(saved?'Saved trip  ·  '+saveNames[saved.spawn]:'Down the river  ·  v0.5'):'Take your time')
  txt('resolution',['Pixel','Classic','Sharp'][quality])
  const padCount=devices.slots.filter(k=>k!==null).length
  html('places','Our places <span>'+(padCount?'View':'T')+'</span>')
  $('free').hidden=mode!=='title'
  html('free','Free fishing <span>'+(padCount?'RB':'Q')+'</span>')
+ $('quick').hidden=!(mode==='title'&&!saved||mode==='pause'&&world.journey.stage==='ride')
+ html('quick',(mode==='title'?'Start at dawn':'Guide to the dock')+' <span>'+(padCount?'LT':'J')+'</span>')
  $('restart').hidden=!(mode==='title'?saved:world.camp)
  txt('restart',(mode==='title'?'New trip':'Restart trip')+' · '+(padCount?'LB':'N'))
  txt('confirmYes',padCount?'Start over · A':'Start over · Enter')
@@ -61,11 +65,12 @@ function menuUI(){
  }
  txt('devices',info.join('    /    ')||'Press A on each Xbox controller to join. Keyboard always works.')
 }
-function change(next:typeof mode,free=false){
+function change(next:typeof mode,free=false,quick=false){
  if(!boot)return
  if(mode==='title'&&next==='play'){
   snap=true
-  if(!free){if(saves.saved)resume(world,saves.saved);else world.startTrip()}
+  if(quick)morningStart(world)
+  else if(!free){if(saves.saved)resume(world,saves.saved);else world.startTrip()}
  }
  if(next==='pause'){world.pause();overlook=-1}
  mode=next;guide=false;devices.clear();clock(0,true)
@@ -86,6 +91,16 @@ function restartTrip(){
  snap=true
  change('play')
 }
+function shortcut(){
+ if(guide||confirming||!boot)return
+ if(mode==='title'&&!saves.saved)change('play',false,true)
+ else if(mode==='pause'&&world.journey.stage==='ride'){
+  world.journey.boat.assist=true
+  change('play')
+ }
+}
+$('quick').onclick=shortcut
+$('return').onclick=()=>{if(mode==='play'&&world.journey.stage==='gift')devices.tapped.add('KeyX')}
 $('restart').onclick=()=>confirmTrip(true)
 $('confirmYes').onclick=restartTrip
 $('confirmNo').onclick=()=>confirmTrip(false)
@@ -117,7 +132,7 @@ for(const i of [0,1]){
  $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="action" id="act'+i+'"></div><div id="work'+i+'" class="work" hidden><i></i></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
 }
 function lookAt(i:number){
- if(!world.camp||mode!=='play'||world.shot)return
+ if(!world.camp||mode!=='play'||world.shot||world.journey.stage!=='bank')return
  if(i>=0&&overlook<0)world.pause()
  overlook=i
  devices.clear();devices.armPlay()
@@ -145,6 +160,7 @@ addEventListener('keydown',e=>{
   else if(k==='Enter')restartTrip()
   return
  }
+ if(k==='KeyJ'&&!e.repeat){shortcut();return}
  if(k==='KeyN'&&!e.repeat){confirmTrip(true);return}
  if(overlook>=0&&k!=='KeyM'&&k!=='KeyV'){
   if(k==='Tab'||e.target instanceof HTMLButtonElement&&k==='Enter')return
@@ -194,7 +210,7 @@ addEventListener('gamepaddisconnected',e=>dropped(devices.disconnect(e.gamepad.i
 function poll(){
  let gamepads:ReturnType<Navigator['getGamepads']>=[]
  try{gamepads=navigator.getGamepads()}catch{devices.apiError=true}
- const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip,free,restart}=devices.scan(gamepads)
+ const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip,free,restart,quick}=devices.scan(gamepads)
  if(i>=0){dropped(i);return}
  if(joined)lost=''
  if(show?.active){
@@ -210,6 +226,7 @@ function poll(){
   devices.consume()
   return
  }
+ if(quick&&mode!=='play'&&!guide){shortcut();return}
  if(restart&&mode!=='play'&&!guide){confirmTrip(true);return}
  if(boot&&view&&mode!=='play'&&!guide){show.open();return}
  if(guide){
@@ -231,7 +248,7 @@ function poll(){
 }
 function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>){
  const anyPad=devices.slots.some(slot=>slot!==null)
- if(storyHUD(world,anyPad))return
+ if(storyHUD(world,anyPad)||journeyHUD(world,anyPad))return
  const ps=world.ps
  const joined=Math.abs(data.heads[0].x-data.heads[1].x)<innerWidth*.058&&Math.abs(data.heads[0].y-data.heads[1].y)<innerHeight*.049
  for(let i=0;i<2;i++){
@@ -285,7 +302,7 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
     fill.style.width=f.power*100+'%';fill.style.background='var(--color)'
    }else if(f.phase==='flight')action='Casting…'
    else if(f.phase==='drift')action='Watch for the splash '+back+' Back'
-   else if(f.phase==='bite')action=use+' Bite! Hook it!'
+   else if(f.phase==='bite')action=use+(world.journey.hooked===i?' Reel in the float!':' Bite! Hook it!')
    else if(reel){
     const ease=f.ease||f.recovery>0
     let steer=direction?(direction<0?'← Lean left':'Lean right →'):'↑ Lift rod'
@@ -300,7 +317,7 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
     line.style.width=f.stamina*100+'%'
    }else action=species[p.which]+' · '+p.cm+' cm '+use+' Keep '+back+' Release'
   }else if(world.camp&&!p.help){
-   action=campPrompt(world,p,use,back,names[1-i])
+   action=campPrompt(world,p,use,back,names[1-i],net)
    if(canNet(p,q)&&!world.invited)action+=' · '+net+' Net'
   }else if(p.ttl>0)action=p.toast
   else if(canNet(p,q))action=p.help?'Net ready!':net+' Hold net'+(waterHere(p)?' '+use+' Fish':'')
@@ -330,7 +347,7 @@ async function launch(){
   if(show.active){show.draw(dt);requestAnimationFrame(loop);return}
   const playing=mode==='play'&&overlook<0
   $('sights').hidden=overlook<0
-  $('look').hidden=!playing||!world.camp||!!world.shot
+  $('look').hidden=!playing||!world.camp||!!world.shot||world.journey.stage!=='bank'
   if(overlook>=0){
    $('hud').hidden=true
    txt('sight',views[overlook].name)

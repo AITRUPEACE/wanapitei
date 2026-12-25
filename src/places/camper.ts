@@ -78,21 +78,22 @@ export function trailer(){
  details.bar(v(4.47,.519,.246),v(4.325,2.505,.18),.032,0x966137)
  details.oval(4.444,.883,.24,.052,.417,.163,0xba834c,0,0,.11)
  details.oval(4.33,2.413,.173,.04,.066,.094,0xd19754)
+ const canopy=new Batch()
  // Canvas canopy with folding arms, scalloped valance and small brass bell.
  for(let i=0;i<26;i++){
   const x=-3.122+i*.239
-  shell.box(x,2.748,2.535,.24,.049,2.78,i%6===0?0xd3b084:i%6===1?0xd9b98f:0xe5cc9e,0,.144)
-  shell.oval(x,2.438,3.891,.167,.116,.042,0x87583e)
+  canopy.box(x,2.748,2.535,.24,.049,2.78,i%6===0?0xd3b084:i%6===1?0xd9b98f:0xe5cc9e,0,.144)
+  canopy.oval(x,2.438,3.891,.167,.116,.042,0x87583e)
  }
- shell.box(-.139,2.554,3.879,6.354,.093,.105,0xab825d)
+ canopy.box(-.139,2.554,3.879,6.354,.093,.105,0xab825d)
  for(const x of [-3.246,2.975]){
-  details.bar(v(x,.704,1.32),v(x,2.554,3.89),.03,cream)
-  details.bar(v(x,2.967,1.233),v(x,2.554,3.88),.032,metal)
+  canopy.bar(v(x,.704,1.32),v(x,2.554,3.89),.03,cream)
+  canopy.bar(v(x,2.967,1.233),v(x,2.554,3.88),.032,metal)
  }
- details.bar(v(2.59,2.52,3.89),v(2.59,2.226,3.89),.009,espresso)
- details.cyl(2.59,2.189,3.89,.044,.083,.115,0xdba753)
- details.oval(2.59,2.116,3.89,.023,.025,.023,0xb77c33)
- for(let i=0;i<12;i++)lights.oval(-2.94+.497*i,2.38,3.909,.032,.051,.032,0xffed9d)
+ canopy.bar(v(2.59,2.52,3.89),v(2.59,2.226,3.89),.009,espresso)
+ canopy.cyl(2.59,2.189,3.89,.044,.083,.115,0xdba753)
+ canopy.oval(2.59,2.116,3.89,.023,.025,.023,0xb77c33)
+ for(let i=0;i<12;i++)canopy.oval(-2.94+.497*i,2.38,3.909,.032,.051,.032,0xffed9d)
  // The guitar case lives against the front right corner.
  for(const [dy,r,h] of [[.289,.238,.286],[.539,.17,.169],[.839,.092,.394],[1.21,.101,.167]]){
   details.oval(3.993-.182*dy,dy,1.22,r,h,.114,0x754330,.64,0,.13)
@@ -122,12 +123,12 @@ export function trailer(){
  details.cyl(-1.23,.821,3.08,.354,.36,.078,0x347385,14)
  for(const k of [-1,1])details.cyl(-1.23+.161*k,.936,3.08,.072,.062,.152,k>0?0xe86c41:0xffdf9e)
  model.name='Striped travel trailer'
- for(const [name,obj]of [['Siding and awning',shell.mesh()],['Fittings and deck',details.mesh()],['Warm bulbs',lights.mesh(flat,false)]] as const){
+ for(const [name,obj]of [['Siding',shell.mesh()],['Canopy',canopy.mesh(solid,false)],['Fittings and deck',details.mesh()],['Warm bulbs',lights.mesh(flat,false)]] as const){
   obj.name=name;model.add(obj)
  }
  return model
 }
-function hammock(b:Batch){
+export function hammock(b:Batch){
  const point=(u:number,w:number)=>[u*3.78-7.59, .79+3.63*(u-.5)**2+.13*Math.abs(w)*Math.sin(u*3.14),3.73+w*.62*Math.sin(u*3.14)-u*.33]
  const stripes=[0x983434,0xfaf0d4,0x532b2b,0xf4d1a3,0xb94239,0xb54131,0xe2a07e]
  for(let i=0;i<28;i++)for(let j=0;j<12;j++){

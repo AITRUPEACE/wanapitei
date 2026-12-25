@@ -7,7 +7,7 @@ function observe(p:Angler){
   return {x:p.x, z:p.z, rod:p.f?.phase??null, kept:p.kept} as const
 }
 export function catFrame(w:World){
-  if(!w.camp || w.shot)return null
+  if(!w.camp || w.shot || w.journey.stage!=='bank')return null
   return {
     seconds:w.time, phase:w.camp.phase, fireLit:w.camp.fireLit, supper:w.camp.supper,
     campers:[observe(w.ps[0]),observe(w.ps[1])]

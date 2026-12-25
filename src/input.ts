@@ -33,7 +33,7 @@ export class Devices {
  scan(list:readonly (Pad|null)[]){
   const pads=list.filter((d):d is Pad=>!!d&&d.connected)
   const live=new Set(pads.map(p=>p.index))
-  let lost=-1,menu=false,ok=false,swap=false,help=false,back=false,joined=false,view=false,skip=0,free=false,restart=false
+  let lost=-1,menu=false,ok=false,swap=false,help=false,back=false,joined=false,view=false,skip=0,free=false,restart=false,quick=false
   for(const k of this.states.keys())if(!live.has(k)){
     const old=this.disconnect(k);if(old!==-1)lost=old
   }
@@ -62,6 +62,7 @@ export class Devices {
    if(tap(8))view=true
    if(tap(5))free=true
    if(tap(4))restart=true
+   if(tap(6))quick=true
    if(tap(14)||tap(15))skip=tap(14)?-1:1
    if(tap(9))menu=true
    if(tap(0))ok=true
@@ -74,10 +75,10 @@ export class Devices {
    const c=arr[i],old=this.edges[i]
    const dx=+h(1)-+h(0),dz=+h(3)-+h(2)
    if(dx||dz){c.x=dx;c.z=dz;c.digital=true}
-   c.act||=h(4);c.pressed||=p(4)||old.pressed;c.cancel||=p(5)||old.cancel;c.net||=h(6);c.run||=h(7)
+   c.act||=h(4);c.pressed||=p(4)||old.pressed;c.cancel||=p(5)||old.cancel;c.net||=h(6)||p(6);c.run||=h(7)
   }
   this.tapped.clear();this.edges=arr
-  return {lost,menu,ok,swap,help,back,joined,view,skip,free,restart}
+  return {lost,menu,ok,swap,help,back,joined,view,skip,free,restart,quick}
  }
  consume(){
   for(const c of this.edges)c.pressed=c.cancel=false

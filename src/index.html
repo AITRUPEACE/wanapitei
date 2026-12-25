@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wanapitei v0.4.0 • Mish ’n’ Cris Adventures</title>
+<title>Wanapitei v0.5.0 • Mish ’n’ Cris Adventures</title>
 <style>STYLE_INJECT</style></head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -24,6 +24,14 @@
  <div id="tags"></div>
  <div id="cards"></div>
 </div>
+<section id="voyage" hidden aria-label="Downriver">
+ <div id="leg"><svg><use href="#pines"/></svg><span id="waters"></span></div>
+ <div id="steering"><span id="course"></span><div id="distance"><i></i></div><small id="paddle"></small></div>
+</section>
+<section id="ending" hidden>
+ <div id="message"><div id="line1End"></div><strong id="line2End"></strong><div id="line3End"></div></div>
+ <button id="return"></button>
+</section>
 <div id="story" hidden>
  <div id="veil"></div>
  <div id="caption"><small id="stamp"></small><strong id="sceneTitle"></strong><span id="memory"></span></div>
@@ -38,6 +46,7 @@
   <div id="tip">Press A on each controller. Mish joins first.</div>
   <div id="actions"><button id="start">Our trip</button><button id="free">Free fishing</button></div>
   <div id="other"><button id="guide">Controls</button><button id="places">Our places</button></div>
+  <button id="quick" hidden>Start at dawn</button>
   <button id="restart" hidden>New trip</button>
   <button id="swap">Swap controllers · Y</button>
  </div>
@@ -48,7 +57,7 @@
  </div>
  <div id="help" hidden>
   <h2>At the river</h2>
-  <p>Try the river views during Our trip with I or View. Use ← and → to look around.</p>
+  <p>Visit the river views with I or View. At dawn, head right for the boat. Each camper presses A by the boat. Steer together or drift. Hold A to paddle.</p>
   <table><thead><tr><th>Action</th><th>Xbox</th><th>Mish</th><th>Cris</th></tr></thead>
   <tbody><tr><td>Walk / aim / rod</td><td>Left stick</td><td>Arrows</td><td>WASD</td></tr>
   <tr><td>Work / cast / reel</td><td>A</td><td>X</td><td>F</td></tr>
@@ -60,7 +69,7 @@
   <p><b>Camp.</b> Hold A at a tent roll. Tap A to gather each wood bundle. Hold A at the stones to light the fire. Cook one kept fish and visit a tent to invite your partner to sleep.</p>
   <p><b>Cast.</b> Tap A to aim with the left stick. Hold A for distance, then release. Tap A at the big splash to hook.</p>
   <p><b>Fight.</b> Follow the arrow with the stick. Hold A to reel. If tension turns red, release A and lower the rod. Lift between runs.</p>
-  <p><b>Land.</b> Keep with A or release with B. Cook at the fire. On keyboard, use your fishing key in place of A.</p>
+  <p><b>Land.</b> Keep with A or release with B. On keyboard, use X for Mish and F for Cris in place of A.</p>
   <div id="devices"></div>
   <div class="help-actions"><button id="close">Back</button><button id="resetPads">Reassign pads</button><button id="resolution">Detail</button></div>
   <small>B or H &nbsp; Back &nbsp; / &nbsp; M &nbsp; River sound &nbsp; / &nbsp; V &nbsp; Full screen &nbsp; / &nbsp; F2 &nbsp; Stats</small>

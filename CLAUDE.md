@@ -1,6 +1,6 @@
 # Working on Wanapitei
 
-Start with [PRD.md](PRD.md) and [README.md](README.md). This is a Three.js and TypeScript game for two people sharing a TV. The first evening works through dawn. Choose the assignment Cris requested. The cat and the opening camera are optional independent changes.
+Start with [PRD.md](PRD.md) and [README.md](README.md). This is a Three.js and TypeScript game for two people sharing a TV. The trip runs from the first evening through the camper. Choose the assignment Cris requested. The cat and the opening camera are optional independent changes.
 
 ## Parallel development
 
@@ -24,7 +24,7 @@ The host already creates a group in `src/scene.ts`. It never passes the cat a li
 
 ## M3 · River integration
 
-The playable bank, water, viewpoints and collision data live under `src/river/`. Checkpoint validation and recovery live in `src/checkpoint.ts`. The independent title tour remains under `src/places/`. From Our trip, press I then Left to see the actual campsite from above. Preserve the dock in Free fishing. After combining source changes, verify the companion at the hearth, by the water and after Continue. Run the full evening walk again. Boarding is M4.
+The playable bank, water, viewpoints and collision data live under `src/river/`. Checkpoint validation and recovery live in `src/checkpoint.ts`. The independent title tour remains under `src/places/`. From Our trip, press I then Left to see the actual campsite from above. Preserve the dock in Free fishing. After combining source changes, verify the companion at the hearth, by the water and after Continue. Run the full evening walk again. Boarding and travel live in `src/journey/`. The cat host is visible only at the original camp.
 
 ## Development loop
 
