@@ -120,7 +120,7 @@ test('It walks on four feet that stay where they are put', () => {
   assert.ok(Math.min(...steps)>12 && Math.min(...steps)>.75*Math.max(...steps),`steps taken ${steps}`)
 })
 
-test('A fish that gets away mid-dash ends in a sit, not in legs walking on the spot', () => {
+test('A catch let go while it is still running over ends in a sit, not in legs walking on the spot', () => {
   const s = stage(), far = [at(-1.2,-.4),home[1]]
   s.run(30)
   const start = s.cat.position.clone(), rod = phase => ({campers:[{...far[0],rod:phase},far[1]]})
