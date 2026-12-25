@@ -108,7 +108,8 @@ export class Rig {
       if(this.air<=0)this.air=this.fall=0
     }
     this.walk(dt);this.settle(1-Math.exp(-dt*22))
-    this.stoop=clamp(this.stoop+(this.airborne?-.02:clamp(this.short*1.5,-.02,.02)),0,.7)
+    // Only for legs that hang. With the paws stretched out in front it would press the cat into the ground.
+    this.stoop=clamp(this.stoop+(this.airborne||this.now.fz>.2?-.02:clamp(this.short*1.5,-.02,.02)),0,.7)
 
     const dx=this.look.x-this.x,dz=this.look.z-this.z,s=Math.sin(this.heading),c=Math.cos(this.heading)
     const lx=(dx*c-dz*s)/size-this.skull.x,lz=(dx*s+dz*c)/size-this.skull.z

@@ -223,13 +223,15 @@ test('Morning finds it asleep by the fire. It stretches and gets on with the day
   assert.ok(nooks.some(n => apart(n,s.cat.position)<.01))
   for (const p of home) assert.ok(seen(p,s.cat.position).side>.6,'with nobody in front of it')
   const bed = s.cat.position.clone()
-  let awake = 0, far = 0, bow = 9
+  let awake = 0, far = 0, bow = 9, chin = 9
   s.run(60,{},() => {
     if (!s.asleep) awake++
     far = Math.max(far,apart(s.cat.position,bed))
     bow = Math.min(bow,s.bone('spine4').position.y-s.bone('spine0').position.y)
+    if (s.hips>.2) chin = Math.min(chin,s.tall)
   })
   assert.ok(bow<-.06,'elbows down, tail end up')
+  assert.ok(chin>.12,'without pressing its chin into the ground')
   assert.ok(awake>40*60)
   assert.ok(far>1.5,'and off it goes')
 })
