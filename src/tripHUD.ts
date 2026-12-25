@@ -1,3 +1,4 @@
+import {byMooring,riverEdge,last} from './river/layout.ts'
 import {World,type Angler,clamp,shotTicks} from './sim.ts'
 import {riverCut} from './arrival.ts'
 import {canRest,type Pair} from './trip.ts'
@@ -44,7 +45,7 @@ export function campNotice(w:World,pad:boolean){
  const ready=canRest(c)
  stamp('chapter',morning?'Morning':c.supper?'Twilight':'Evening')
  stamp('listKey',pad?'Y':'L')
- const next=morning?'Cast from the bank or the dock'
+ const next=morning?'Try casting from the granite point'
   :!c.tents.every(Boolean)?'Hold '+(pad?'A':'X or F')+' near either tent roll'
   :!c.wood.every(Boolean)?'Gather the two bundles of dry wood'
   :!c.fireLit?'Strike the flint at the stone ring'
@@ -87,7 +88,10 @@ export function campPrompt(w:World,p:Angler,use:string,back:string,other:string)
   case 'cook':return use+' Cook supper'
   case 'supper':return canRest(c)?'Head to a tent to rest':'Finish pitching the tents'
   case 'rest':return use+' Invite '+other+' to sleep'
+  case 'stones':return p.z>last[1]-.43?'↑ Back to camp':'↑ Camp · ↓ Across the stones'
   case 'water':return use+' Aim  ·  Hold to cast'
-  default:return p.limited?'Wait for '+other:c.phase==='morning'?'Walk to the dock or bank':'Look for a golden glint'
+  default:
+   if(byMooring(p.x)&&p.z>riverEdge(p.x)-1.46)return 'Cast clear of the mooring'
+   return p.limited?'Wait for '+other:c.phase==='morning'?'Walk to the water':'Look for a golden glint'
  }
 }

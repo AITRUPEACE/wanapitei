@@ -1,3 +1,5 @@
+import {campSaves,resume} from './checkpoint.ts'
+import {views} from './river/views.ts'
 import {campNotice,campPrompt,storyHUD,toggleJournal} from './tripHUD.ts'
 import {createShow} from './places/show.ts'
 import {Devices,deviceKeys} from './input.ts'
@@ -19,22 +21,31 @@ function audioToggle(){sound=lake.paused;if(sound)startSound();else{lake.pause()
 function fullscreen(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
 let show:ReturnType<typeof createShow>
 let quality=1,statsOn=false,boot=false,mode:'title'|'play'|'pause'='title',guide=false
+const saves=campSaves(()=>window.localStorage)
+let confirming=false
+let overlook=-1
 let fromHelp=false,snap=false,lost='',ticks=0,elapsed=0,frames=0,avg=0,last=0
 let resize:(q?:number)=>void=()=>{}
-const clock=fixedLoop(()=>{world.step(devices.edges);devices.consume();ticks++})
+const clock=fixedLoop(()=>{world.step(devices.edges);saves.track(world);devices.consume();ticks++})
 function menuUI(){
  if(show?.active)return
- $('panel').hidden=mode==='play';$('menu').hidden=guide;$('help').hidden=!guide
+ $('confirmTrip').hidden=!confirming
+ $('panel').hidden=mode==='play';$('menu').hidden=guide||confirming;$('help').hidden=!guide
  $('story').hidden=mode!=='play'||!world.shot
  $('hud').hidden=mode!=='play'||!!world.shot;$('pauseGame').hidden=mode!=='play'
  txt('title',mode==='title'?'Wanapitei':'Paused')
- txt('subtitle',mode==='title'?'One night on the river  ·  v0.3':'Take your time')
+ const saved=saves.saved
+ txt('subtitle',mode==='title'?(saved?'Saved trip  ·  '+(saved.spawn==='bank'?'Morning':'After supper'):'One night on the river  ·  v0.4'):'Take your time')
  txt('resolution',['Pixel','Classic','Sharp'][quality])
  const padCount=devices.slots.filter(k=>k!==null).length
  html('places','Our places <span>'+(padCount?'View':'T')+'</span>')
  $('free').hidden=mode!=='title'
  html('free','Free fishing <span>'+(padCount?'RB':'Q')+'</span>')
- html('start',(mode==='title'?'Our trip':'Resume')+' <span>'+(padCount===2?'A':padCount===1?'Menu':'Enter')+'</span>')
+ $('restart').hidden=!(mode==='title'?saved:world.camp)
+ txt('restart',(mode==='title'?'New trip':'Restart trip')+' · '+(padCount?'LB':'N'))
+ txt('confirmYes',padCount?'Start over · A':'Start over · Enter')
+ txt('confirmNo',padCount?'Back · B':'Back · Esc')
+ html('start',(mode==='title'?(saved?'Continue':'Our trip'):'Resume')+' <span>'+(padCount===2?'A':padCount===1?'Menu':'Enter')+'</span>')
  html('guide','Controls <span>'+(padCount?'X':'H')+'</span>')
  $('swap').hidden=padCount===0
  txt('swap',padCount===1?'Move controller to '+names[devices.slots.indexOf(null)]+' · Y':'Swap controllers · Y')
@@ -54,13 +65,30 @@ function change(next:typeof mode,free=false){
  if(!boot)return
  if(mode==='title'&&next==='play'){
   snap=true
-  if(!free)world.startTrip()
+  if(!free){if(saves.saved)resume(world,saves.saved);else world.startTrip()}
  }
- if(next==='pause')world.pause()
+ if(next==='pause'){world.pause();overlook=-1}
  mode=next;guide=false;devices.clear();clock(0,true)
  if(mode==='play'){lost='';devices.armPlay();startSound()}
  menuUI()
 }
+function confirmTrip(open:boolean){
+ if(open&&(guide||mode==='play'||(mode==='title'?!saves.saved:!world.camp)))return
+ confirming=open
+ devices.clear()
+ menuUI()
+}
+function restartTrip(){
+ if(!confirming)return
+ confirming=false
+ saves.erase()
+ if(mode==='pause')world.startTrip()
+ snap=true
+ change('play')
+}
+$('restart').onclick=()=>confirmTrip(true)
+$('confirmYes').onclick=restartTrip
+$('confirmNo').onclick=()=>confirmTrip(false)
 function controls(){
  if(guide){guide=false;if(fromHelp){fromHelp=false;change('play')}}
  else{fromHelp=mode==='play';if(fromHelp)change('pause');guide=true}
@@ -88,6 +116,17 @@ for(const i of [0,1]){
  $('tags').insertAdjacentHTML('beforeend','<div class="tag p'+i+'" id="tag'+i+'">'+names[i]+'</div><div class="bite" hidden id="bite'+i+'"></div>')
  $('cards').insertAdjacentHTML('beforeend','<div class="card p'+i+'" id="card'+i+'"><div class="top"><b>'+names[i]+'</b><small id="keys'+i+'"></small><span class="count"><svg><use href="#fish"/></svg><span id="count'+i+'">0</span></span></div><div class="action" id="act'+i+'"></div><div id="work'+i+'" class="work" hidden><i></i></div><div class="meter" id="meter'+i+'" hidden><div class="stat"><span id="detail'+i+'" hidden>Tension</span><div class="track" id="bar'+i+'"><i id="fill'+i+'"></i></div></div><div class="stat" id="fight'+i+'" hidden><span>Fish energy</span><div class="track"><i id="line'+i+'"></i></div></div></div></div>')
 }
+function lookAt(i:number){
+ if(!world.camp||mode!=='play'||world.shot)return
+ if(i>=0&&overlook<0)world.pause()
+ overlook=i
+ devices.clear();devices.armPlay()
+ clock(0,true);snap=true
+}
+$('look').onclick=()=>lookAt(0)
+$('previousView').onclick=()=>lookAt((overlook+views.length-1)%views.length)
+$('nextView').onclick=()=>lookAt((overlook+1)%views.length)
+$('closeView').onclick=()=>lookAt(-1)
 const gameKeys=new Set(deviceKeys.flat())
 addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return
@@ -98,6 +137,24 @@ addEventListener('keydown',e=>{
   if(!e.repeat)show.key(k)
   return
  }
+ if(confirming){
+  if(k==='Tab'||e.target instanceof HTMLButtonElement&&k==='Enter')return
+  e.preventDefault()
+  if(e.repeat)return
+  if(k==='Escape')confirmTrip(false)
+  else if(k==='Enter')restartTrip()
+  return
+ }
+ if(k==='KeyN'&&!e.repeat){confirmTrip(true);return}
+ if(overlook>=0&&k!=='KeyM'&&k!=='KeyV'){
+  if(k==='Tab'||e.target instanceof HTMLButtonElement&&k==='Enter')return
+  e.preventDefault()
+  if(e.repeat)return
+  if(k==='ArrowLeft'||k==='ArrowRight')lookAt((overlook+(k==='ArrowLeft'?-1:1)+views.length)%views.length)
+  else if(k==='KeyI'||k==='Escape'||k==='Space'||k==='Enter')lookAt(-1)
+  return
+ }
+ if(k==='KeyI'&&!e.repeat){lookAt(0);return}
  if(k==='KeyT'&&boot&&mode!=='play'&&!guide&&!e.repeat){startSound();show.open();return}
  if(!gameKeys.has(k)&&!['Enter','Space','Escape','KeyQ','KeyL','KeyM','KeyV','KeyH','KeyU','F2','KeyP','Digit1','Digit2','Digit3'].includes(k))return
  if((k==='Space'||k==='Enter')&&document.activeElement instanceof HTMLButtonElement&&document.activeElement.matches(':focus-visible'))return
@@ -137,7 +194,7 @@ addEventListener('gamepaddisconnected',e=>dropped(devices.disconnect(e.gamepad.i
 function poll(){
  let gamepads:ReturnType<Navigator['getGamepads']>=[]
  try{gamepads=navigator.getGamepads()}catch{devices.apiError=true}
- const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip,free}=devices.scan(gamepads)
+ const {menu,ok,swap:flip,lost:i,joined,help,back,view,skip,free,restart}=devices.scan(gamepads)
  if(i>=0){dropped(i);return}
  if(joined)lost=''
  if(show?.active){
@@ -147,11 +204,23 @@ function poll(){
   devices.consume()
   return
  }
+ if(confirming){
+  if(back||menu)confirmTrip(false)
+  else if(ok)restartTrip()
+  devices.consume()
+  return
+ }
+ if(restart&&mode!=='play'&&!guide){confirmTrip(true);return}
  if(boot&&view&&mode!=='play'&&!guide){show.open();return}
  if(guide){
   if(menu||back||help)controls()
  }else if(mode==='play'){
   if(menu)pause()
+  else if(overlook>=0){
+   if(back||ok||view)lookAt(-1)
+   else if(skip)lookAt((overlook+skip+views.length)%views.length)
+   devices.consume()
+  }else if(view&&world.camp&&!world.shot)lookAt(0)
   else if(flip&&world.camp&&!world.shot)toggleJournal()
  }else if(help){controls()}else{
   if(flip)swap()
@@ -241,6 +310,9 @@ function paintHUD(data:ReturnType<Awaited<ReturnType<typeof makeView>>['draw']>)
   html('act'+i,action)
  }
  txt('notice',campNotice(world,anyPad))
+ const note=saves.status(world)
+ txt('saveLine',note)
+ txt('saveNote',world.camp&&(!saves.available||note.endsWith(' saved'))?note:'')
 }
 async function launch(){
  const canvas=$('game') as HTMLCanvasElement
@@ -256,15 +328,22 @@ async function launch(){
   const t=ms/1000,dt=last?clamp(t-last,.00001,.12):1/60;last=t
   poll()
   if(show.active){show.draw(dt);requestAnimationFrame(loop);return}
-  const playing=mode==='play'
+  const playing=mode==='play'&&overlook<0
+  $('sights').hidden=overlook<0
+  $('look').hidden=!playing||!world.camp||!!world.shot
+  if(overlook>=0){
+   $('hud').hidden=true
+   txt('sight',views[overlook].name)
+   txt('closeView',devices.slots.some(i=>i!==null)?'Back · B':'Back · I')
+  }
   const lastShot=world.shot
   const {alpha}=clock(t,!playing)
   if(lastShot!==world.shot)snap=true
   if(mode!=='pause')ambient+=dt
-  const out=view.draw(dt,ambient,playing?alpha:1,mode==='title',snap)
+  const out=view.draw(dt,ambient,playing?alpha:1,mode==='title',snap,overlook)
   snap=false
   if(playing)paintHUD(out)
-  if(__TEST__)(globalThis as any).wan={world,devices,mode,out,guide,ticks,shot:show.seek}
+  if(__TEST__)(globalThis as any).wan={world,devices,mode,out,guide,ticks,shot:show.seek,look:lookAt}
   elapsed+=dt;frames++
   if(elapsed>.5){
    avg=Math.round(frames/elapsed)

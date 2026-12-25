@@ -113,7 +113,7 @@ function fight(f:Fishing,c:RodInput,net:boolean,landingAt:(angle:number)=>number
   f.reeling=false;enter(f,'land')
  }
 }
-export function castStep(f:Fishing,c:RodInput,net:boolean,landingAt:(angle:number)=>number){
+export function castStep(f:Fishing,c:RodInput,net:boolean,landingAt:(angle:number)=>number,current=1){
  f.age++
  switch(f.phase){
  case 'aim':
@@ -136,7 +136,7 @@ export function castStep(f:Fishing,c:RodInput,net:boolean,landingAt:(angle:numbe
   break
  case 'drift':
   // A slight downstream drift. Preserve the actual throw instead of auto-centring the float.
-  f.bearing=clamp(f.launchAngle+.32*smooth(f.age/f.biteTicks)/f.cast,f.low,f.high)
+  f.bearing=clamp(f.launchAngle+current*.32*smooth(f.age/f.biteTicks)/f.cast,f.low,f.high)
   if(f.age>=f.biteTicks)enter(f,'bite')
   break
  case 'bite':

@@ -1,3 +1,4 @@
+import {mooring} from './river/layout.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {FIRE,DOCK,type World,chairs,forest,boulders,rapids,shore,mix} from './sim.ts'
@@ -173,17 +174,18 @@ function makeWoods(){
 }
 function water(){
  const uni={t:{value:0},dusk:{value:0},mist:{value:0}}
- const plane=new T.PlaneGeometry(86,60)
+ const plane=new T.PlaneGeometry(86,60,538,1)
+ const points=plane.getAttribute('position')
+ plane.setAttribute('bank',new T.Float32BufferAttribute(Array.from({length:points.count},(_,i)=>shore(points.getX(i))),1))
  const material=new T.ShaderMaterial({
   uniforms:uni,
-  vertexShader:`varying vec2 p;
-  void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`varying vec2 p;uniform float t,dusk,mist;
+  vertexShader:`attribute float bank;varying float edge;varying vec2 p;
+  void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;edge=bank;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`varying float edge;varying vec2 p;uniform float t,dusk,mist;
   float hash(vec2 q){return fract(sin(dot(q,vec2(87.13,48.38)))*3721.923);}
   float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
   void main(){
-   float bank=.56+.28*sin(.99*p.x+.15)+.18*cos(1.83*p.x)+.36*sin(.43*p.x);
-   float d=p.y-bank;
+   float d=p.y-edge;
    float w=noise(p*vec2(1.35,4.)-vec2(t*.33,.0));
    float coast=d+.05*sin(t*2.6+p.x*4.)+.18*w;
    vec3 c=mix(vec3(.23,.725,.65),vec3(.048,.395,.45),smoothstep(.3,3.65,coast));
@@ -228,11 +230,10 @@ occluders.onBeforeCompile=s=>{
    }
  }`)
 }
-export function makeCamp(scene:T.Scene,world:World){
+function freeBank(scene:T.Group){
  const soil=new Batch();beach(soil)
  const woods=makeWoods(); for(const part of woods)part.material=occluders;scene.add(soil.mesh(solid,false),grass(),...woods)
  const b=new Batch()
- for(const [x,z,a]of chairs)place(b,'chair',x,G+.025,z,1,a)
  place(b,'fire-ring',FIRE[0],G+.025,FIRE[1])
  place(b,'dock',DOCK,0,2.31)
  for(const [x,z,s]of boulders)place(b,'granite',x,G,z,s,x)
@@ -243,6 +244,15 @@ export function makeCamp(scene:T.Scene,world:World){
     foam.oval(x+.65*s+k*.08,.026,z+Math.sin(k*4)*s*.67,.39*s,.014,.1*s,0xc4f9ea,.26)
   }
  }
+ b.bar(v(2.98,.6,2.28),v(3.58,.31,2.23),.027,0xe8ca85)
+ const {ocean,uni}=water()
+ scene.add(b.mesh(occluders),ocean,foam.mesh(flat,false))
+ return uni
+}
+export function makeCamp(scene:T.Scene,world:World){
+ const legacy=new T.Group(),b=new Batch()
+ let uni:ReturnType<typeof freeBank>|undefined
+ for(const [x,z,a]of chairs)place(b,'chair',x,G+.025,z,1,a)
  // A little wash line of campsite pennants between poles.
  const flags=new Batch()
  for(const x of [-5.4,1.91])b.cyl(x,1.81,-6.07,.044,.052,3.06,0x6e4227)
@@ -255,9 +265,8 @@ export function makeCamp(scene:T.Scene,world:World){
  const gear=new Batch();place(gear,'dinghy',0,0,0,1)
  place(gear,'paddle',-.23,.48,0,1,.24);place(gear,'paddle',.12,.51,.11,1,-.47)
  const boat=gear.mesh();boat.rotation.y=-.2
- b.bar(v(2.98,.6,2.28),v(3.58,.31,2.23),.027,0xe8ca85)
- const {ocean,uni}=water()
- scene.add(b.mesh(occluders),flags.mesh(flat,false),boat,ocean,foam.mesh(flat,false))
+ const seats=b.mesh(occluders)
+ scene.add(legacy,seats,flags.mesh(flat,false),boat)
  const flame=new T.Group()
  flame.position.set(FIRE[0],.69,FIRE[1]);scene.add(flame)
  for(let i=0;i<6;i++) {
@@ -274,16 +283,21 @@ export function makeCamp(scene:T.Scene,world:World){
  const small=new T.Object3D()
  const fishBatch=new Batch().oval(0,0,0,.22,.024,.076,0x12515c).cyl(-.21,0,0,.01,.074,.16,0x12515c,4,0,0,-1.57)
  const fishes=new T.InstancedMesh(fishBatch.mesh().geometry,flat,14);fishes.frustumCulled=false;scene.add(fishes)
- return (t:number)=>{
+ return (t:number,river:boolean,hearthView:boolean)=>{
+   seats.visible=!hearthView
    const c=world.camp
+   legacy.visible=!river
+   if(!river){
+    uni??=freeBank(legacy)
+    uni.t.value=t
+   }
    flame.visible=!c||c.fireLit
    const striking=world.ps.some(p=>p.work?.kind==='ignite'&&p.work.ticks>20)
    sparks.visible=flame.visible||striking
    const cooking=c?.phase==='evening'&&c.supper
    flame.scale.y=cooking?.48:1
-   uni.dusk.value=world.dusk
-   uni.mist.value=c?.phase==='morning'?1:0
-   uni.t.value=t;boat.position.set(4.15,.013+.034*Math.sin(t*1.8),2.16)
+   boat.position.set(river?mooring.x:4.15,.013+.034*Math.sin(t*1.8),river?mooring.z:2.16)
+   boat.rotation.y=river?mooring.yaw:-.2
    boat.rotation.z=.029*Math.sin(t*1.9);boat.rotation.x=.022*Math.sin(t*1.51)
    flame.children.forEach((o,i)=>{o.scale.y=.47+.23*Math.sin(t*8+i*7)+.14*Math.sin(t*13+i*2)+(i===5?.28:0);o.rotation.z=.17*Math.sin(i+t*6)})
    const flamePower=c?6.84+world.dusk*3+Math.max(0,1-world.fireAge)*4:2.84
@@ -291,7 +305,7 @@ export function makeCamp(scene:T.Scene,world:World){
    for(let i=0;i<sparkles.count;i++){
     const x=((i*23.26+t*.18)%30)-15,z=1.57+((i*29.8)%10)+Math.sin(4*i)*.20
     const s=.013+.048*Math.max(0,Math.cos(i*4.26+t*1.91))**11
-    small.position.set(x,.044,z);small.scale.set(s*2,.009,s*.54);small.rotation.y=.13;small.updateMatrix()
+    small.position.set(x,river&&z<3.4?-.48:.044,z);small.scale.set(s*2,.009,s*.54);small.rotation.y=.13;small.updateMatrix()
     sparkles.setMatrixAt(i,small.matrix)
    }
    for(let i=0;i<sparks.count;i++){
@@ -301,7 +315,7 @@ export function makeCamp(scene:T.Scene,world:World){
    }
    for(let i=0;i<14;i++){
     const x=(Math.sin(i*36.6+t*.14)*3.25+Math.cos(i*21)*7.1),z=2.09+(i*3.23)%6+Math.sin(i+t*.48)*.28
-    small.position.set(x,.018,z);small.rotation.y=.11*Math.sin(t*5+i)+.23;small.scale.setScalar(.69+i%4*.1);small.updateMatrix()
+    small.position.set(x,river&&z<3.25?-.48:.018,z);small.rotation.y=.11*Math.sin(t*5+i)+.23;small.scale.setScalar(.69+i%4*.1);small.updateMatrix()
     fishes.setMatrixAt(i,small.matrix)
    }
    sparks.instanceMatrix.needsUpdate=sparkles.instanceMatrix.needsUpdate=fishes.instanceMatrix.needsUpdate=true

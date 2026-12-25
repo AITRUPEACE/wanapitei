@@ -1,33 +1,30 @@
+import {bridge,crossing,first,last,arrivals,bankHeight,campSolids,chairs,FIRE,inRiver,byMooring,obstacles,onBank,openBank,riverEdge,tents,traySpot,woodPiles} from './river/layout.ts'
+export {chairs,FIRE,tents,traySpot,woodPiles} from './river/layout.ts'
 import {applyCamp,canRest,newCamp,type Camp,type CampEvent,type Seat} from './trip.ts'
 import {castStep,line,type Fishing,H,MAX_LINE,MIN_CAST,MAX_CAST,aiming,profiles,range,setRodAside} from './feel.ts'
 export const YAW=.335, PITCH=.725, CY=Math.cos(YAW), SY=Math.sin(YAW), SP=Math.sin(PITCH),CP=Math.cos(PITCH)
-export const DOCK=2.06, TIP=4.72, FIRE=[-2.19,-2.03], WORLD_LIMIT=11.5
+export const DOCK=2.06, TIP=4.72, WORLD_LIMIT=11.5
 export const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 export const mix=(x:number,y:number,q:number)=>x+(y-x)*q
 export const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 export const shore=(x:number)=>.56+.28*Math.sin(.99*x+.15)+.18*Math.cos(1.83*x)+.36*Math.sin(.43*x)
 export function deck(x:number,z:number){return z>.15&&z<TIP+.1&&Math.abs(x-DOCK)<1.14}
-export function ground(x:number,z:number){return deck(x,z)? .36+.04*clamp((z-.15)*3,0,1):.36}
-export const tents=[[-3.95,-4.52,.38],[.28,-4.87,-.24]]
-// Solid footprints remain reserved while the tents are rolled up.
-export const woodPiles=[[-4.99,-1.57,.23],[2.54,-1.53,-.42]]
+export function ground(x:number,z:number,river=false){return river?bankHeight(x,z):deck(x,z)? .36+.04*clamp((z-.15)*3,0,1):.36}
 export const pitchTicks=48, strikeTicks=60
 export const shotTicks={arrival:180,sleep:360}
 export type Interlude = keyof typeof shotTicks | 'dawn'
 export type Work = {kind:'pitch'|'ignite',id:Seat,ticks:number,total:number}
 export type Interaction = {kind:'pitch'|'collect',id:Seat}
- | {kind:'ignite'|'cook'|'gather'|'catch'|'supper'|'rest'|'answer'|'waiting'
+ | {kind:'stones'|'ignite'|'cook'|'gather'|'catch'|'supper'|'rest'|'answer'|'waiting'
         |'rod'|'net'|'walk'|'water'|'fire'}
-export const chairs=[[-3.52,-2.39,1.2],[-1.71,-3.37,-.15]]
-export const traySpot=[-3.01,-3.3]
 export const forest=[[-6.3,-2.8,1.07],[-6.82,-5.56,.76],[-9.6,-2.45,.95],[4.97,-3.7,.96],[6.55,-1.44,.64],[8.7,-4.3,.91],[.96,-7.53,.95],[-2.93,-7.5,.88]]
 export const boulders=[[-6.24,-.59,.71],[-7.91,-.22,.86],[-9.5,-4.2,.71],[3.14,-4.18,.68],[7.22,-4,.51],[9.33,-1.47,.93],[-5.91,-6.46,.62]]
 export const blockers:number[][]=[
- [...FIRE,.71],...chairs.map(([x,z])=>[x,z,.39]),[...traySpot,.4],
- ...forest.map(([x,z])=>[x,z,.32]),...boulders.map(([x,z,s])=>[x,z,s*.9]),
- ...tents.flatMap(([x,z])=>[[x,z-.45,1.04],[x,z+.45,1.04]])]
+ ...campSolids,
+ ...forest.map(([x,z])=>[x,z,.32]),...boulders.map(([x,z,s])=>[x,z,s*.9])]
 for(const side of [-1,1])for (const z of [.13,2.31,4.49]) blockers.push([DOCK+side*.9,z,.10])
-export function valid(x:number,z:number){
+export function valid(x:number,z:number,river=false){
+ if(river)return onBank(x,z)
  if(x< -10.6||x>10.6||z< -7.33)return false
  if(z>shore(x)-.19&&(Math.abs(x-DOCK)>.89||z>TIP-.17))return false
  for(const [a,b,r]of blockers)if((x-a)**2+(z-b)**2<(r+.243)**2)return false
@@ -36,16 +33,21 @@ export function valid(x:number,z:number){
 export type Controls={x:number,z:number,act:boolean,pressed:boolean,cancel:boolean,net:boolean,run:boolean,digital?:boolean}
 export const empty=():Controls=>({x:0,z:0,act:false,pressed:false,cancel:false,net:false,run:false})
 export const species=profiles.map(p=>p.name)
-export type Angler={index:Seat,work:Work|null,x:number,z:number,px:number,pz:number,vx:number,vz:number,angle:number,steps:number,
+export type Angler={index:Seat,river:boolean,work:Work|null,x:number,z:number,px:number,pz:number,vx:number,vz:number,angle:number,steps:number,
  f:Fishing|null,dir:number,which:number,cm:number,caught:number,kept:number,helped:number,casts:number,
  limited:boolean,help:boolean,toast:string,ttl:number}
 function actor(index:Seat,x:number,z:number):Angler{
- return {index,work:null,x,z,px:x,pz:z,vx:0,vz:0,angle:YAW+(index?-.23:.12),steps:0,
+ return {index,river:false,work:null,x,z,px:x,pz:z,vx:0,vz:0,angle:YAW+(index?-.23:.12),steps:0,
  f:null,dir:0,which:0,cm:0,caught:0,kept:0,helped:0,casts:0,limited:false,help:false,toast:'',ttl:0}
 }
 export function waterHere(p:Angler) {
  const side=p.x-DOCK
  if(Math.hypot(p.x-FIRE[0],p.z-FIRE[1])<1.69)return false
+ if(p.river){
+   if(crossing(p.x,p.z)||byMooring(p.x))return false
+   if(p.x> -10.84&&p.x< -8.27&&p.z>1.15)return false
+   return p.z>riverEdge(p.x)-1.34&&!!sector(p)
+  }
  if(deck(p.x,p.z)&&p.z>.53)return true
  return p.z>shore(p.x)-1.34 && Math.abs(side)>1.21
 }
@@ -61,7 +63,8 @@ export const rapids=[
  [-13.29,3.03,.46],[-13.65,3.76,.67],[-14.21,4.45,.37],[-14.88,6.72,.47],
  [-15.61,3.88,.38],[-16.2,5.6,.71],[-15.63,7.92,.44],[-16.82,9.43,.6]
 ]
-export function clearWater(x:number,z:number,pad=0){
+export function clearWater(x:number,z:number,pad=0,river=false){
+ if(river)return inRiver(x,z,pad)
  if(z<shore(x)+.34+pad||z<TIP+.22+pad&&Math.abs(x-DOCK)<1.29+pad)return false
  if(((x-4.19)/(1.15+pad))**2+((z-2.16)/(1.97+pad))**2<1)return false
  if(x< -6.1&&z>2.18)for(const [a,b,s] of rapids)if((x-a)**2+(z-b)**2<(s+.16+pad)**2)return false
@@ -69,12 +72,22 @@ export function clearWater(x:number,z:number,pad=0){
 }
 function openRay(p:Angler,theta:number){
  const dx=Math.sin(theta),dz=Math.cos(theta)
+ if(p.river&&!openBank(p.x,p.z,dx,dz))return false
  for(let d=MIN_CAST;d<MAX_LINE+.06;d+=.13)
-  if(!clearWater(p.x+dx*d,p.z+dz*d,.089))return false
+  if(!clearWater(p.x+dx*d,p.z+dz*d,.089,p.river))return false
  return true
 }
-export function newCast(p:Angler){
- const preferred=deck(p.x,p.z)?(p.z<2.8?-.88:p.index?.62:-.12):p.index?.51:-.14
+type Sector={low:number,high:number,start:number}
+const lanes=new WeakMap<Angler,{x:number,z:number,river:boolean,result:Sector|null}>()
+function sector(p:Angler){
+ const last=lanes.get(p)
+ if(last&&last.x===p.x&&last.z===p.z&&last.river===p.river)return last.result
+ const result=findSector(p)
+ lanes.set(p,{x:p.x,z:p.z,river:p.river,result})
+ return result
+}
+function findSector(p:Angler){
+ const preferred=!p.river&&deck(p.x,p.z)?(p.z<2.8?-.88:p.index?.62:-.12):p.index?.51:-.14
  // Pick a continuous open sector. A reticle cannot jump over a rock while charging.
  let low=0,high=0,best=-Infinity,start:number|null=null
  for(let i=-61;i<=71;i++){
@@ -84,19 +97,23 @@ export function newCast(p:Angler){
   }else if(start!==null){
    const end=t-.02
    const score=end-start-.27*Math.abs(preferred-clamp(preferred,start,end))
-   if(score>best){best=score;low=start;high=end}
+   if(score>best&&(!p.river||end-start>.059)){best=score;low=start;high=end}
    start=null
   }
  }
  if(best===-Infinity)return null
  const pad=Math.min(.14,(high-low)/3)
- return line(low,high,clamp(preferred,low+pad,high-pad),p.casts*3+p.index)
+ return {low,high,start:clamp(preferred,low+pad,high-pad)}
+}
+export function newCast(p:Angler){
+ const arc=sector(p)
+ return arc?line(arc.low,arc.high,arc.start,p.casts*3+p.index):null
 }
 export function landingRange(p:Angler,bearing:number){
  const dx=Math.sin(bearing),dz=Math.cos(bearing)
  // Work inwards. A clear pocket behind the dock is not a valid landing path.
  for(let d=MIN_CAST-.04;d>=1.18;d-=.07)
-  if(!clearWater(p.x+dx*d,p.z+dz*d,.059))return Math.min(MIN_CAST,d+.08)
+  if(!clearWater(p.x+dx*d,p.z+dz*d,.059,p.river))return Math.min(MIN_CAST,d+.08)
  return 1.22
 }
 function aimRod(f:Fishing,c:Controls){
@@ -121,7 +138,7 @@ export function floatPose(p:Angler){
 export function canNet(p:Angler,q:Angler){return !p.f&&q.f?.phase==='reel'&&Math.hypot(p.x-q.x,p.z-q.z)<2.65}
 function tell(p:Angler,msg:string,sec=2){p.toast=msg;p.ttl=sec}
 export class World {
- ps=[actor(0,-.40,-.25),actor(1,1.15,-.83)]
+ ps=[actor(0,...arrivals[0]),actor(1,...arrivals[1])]
  time=0; cooked=0; meal=0
  camp:Camp|null=null
  shot:Interlude|null=null
@@ -130,7 +147,9 @@ export class World {
  fireAge=0
 
  startTrip(){
+  Object.assign(this,new World())
   this.camp=newCamp()
+  for(const p of this.ps)p.river=true
   this.shot='arrival'
   this.shotTick=0
  }
@@ -169,7 +188,7 @@ export class World {
   this.dusk=0
   // Both skipping and watching the night end at the same unobstructed spawn.
   for(const [i,p] of this.ps.entries()){
-   p.px=p.x=i?1.15:-.40;p.pz=p.z=i?-.83:-.25;p.angle=YAW+(i?-.23:.12)
+   p.px=p.x=arrivals[i][0];p.pz=p.z=arrivals[i][1];p.angle=YAW+(i?-.23:.12)
    p.vx=p.vz=0;p.help=p.limited=false
   }
  }
@@ -180,9 +199,11 @@ export class World {
   if(p.help)return {kind:'net'}
   const c=this.camp
   const ordinary=actionHere(p)
+  const stones=crossing(p.x,p.z)
   if(!c)return {kind:ordinary}
-  if(c.phase==='morning')return {kind:ordinary==='fire'?'walk':ordinary}
+  if(c.phase==='morning')return {kind:stones?'stones':ordinary==='fire'?'walk':ordinary}
   if(this.invited)return {kind:c.restVotes[p.index]?'waiting':'answer'}
+  if(stones)return {kind:'stones'}
   const dist=([x,z]:number[])=>Math.hypot(p.x-x,p.z-z)
   for(const id of [0,1] as const){
    if(!c.wood[id]&&dist(woodPiles[id])<1.61)return {kind:'collect',id}
@@ -288,7 +309,7 @@ export class World {
      const help=!q.f&&inputs[q.index].net&&Math.hypot(p.x-q.x,p.z-q.z)<2.65
      if(aiming(f)&&(f.phase!=='charge'||c.act))aimRod(f,c)
      const preparing=aiming(f)
-     castStep(f,c,help,angle=>landingRange(p,angle))
+     castStep(f,c,help,angle=>landingRange(p,angle),p.river?-1:1)
      if(preparing&&f.phase==='flight'){p.which=f.kind;p.cm=f.cm;p.casts++}
      p.dir=f.bearing
      p.angle+=deltaAngle(p.angle,p.dir)*.28
@@ -321,18 +342,24 @@ export class World {
     p.limited=r>WORLD_LIMIT-.55&&out>.0005
    }
    let x=p.x+dx,z=p.z+dz
+   // Guide a vertical stick along the diagonal crossing. Let go to stay on the rock.
+   if(p.river&&z>first[1]&&Math.abs(p.x-bridge(p.z).x)<.91&&p.z>first[1]-.31){
+    z=Math.min(last[1]+.12,z)
+    const lane=bridge(z).x
+    x=lane+clamp(x-lane,-.335,.335)
+   }
    // Resolve contacts on the ground plane. Project a blocked step onto the nearest tangent.
-   if(!valid(x,z)){
-    for(const [tx,tz,radius] of blockers){
+   if(!valid(x,z,p.river)){
+    for(const [tx,tz,radius] of p.river?obstacles:blockers){
      const len=Math.hypot(x-tx,z-tz)
      if(len<radius+.243&&len>0){
       x=tx+(x-tx)/len*(radius+.245)
       z=tz+(z-tz)/len*(radius+.245)
      }
     }
-    if(!valid(x,z)){
-     if(valid(p.x+dx,p.z)){x=p.x+dx;z=p.z}
-     else if(valid(p.x,p.z+dz)){x=p.x;z=p.z+dz}
+    if(!valid(x,z,p.river)){
+     if(valid(p.x+dx,p.z,p.river)){x=p.x+dx;z=p.z}
+     else if(valid(p.x,p.z+dz,p.river)){x=p.x;z=p.z+dz}
      else {x=p.x;z=p.z}
     }
    }
@@ -350,10 +377,11 @@ export function frameFor(ps:Angler[],aspect:number,px=0){
   minX=Math.min(minX,u);maxX=Math.max(maxX,u);minZ=Math.min(minZ,v);maxZ=Math.max(maxZ,v)
  }
  for(const p of ps){
-  include(p.x,p.z,2.25);include(p.x,p.z,.05)
+  const rise=p.river?ground(p.x,p.z,true)-.36:0
+  include(p.x,p.z,2.25+rise);include(p.x,p.z,.05+rise)
   if(p.f){
    const f=p.f
-   if(f.phase==='land'){include(p.x,p.z,3.04);continue}
+   if(f.phase==='land'){include(p.x,p.z,3.04+rise);continue}
    const d=aiming(f)?Math.min(MAX_CAST,range(f)+.95):Math.max(f.distance,3.1)
    include(p.x+Math.sin(p.dir)*d,p.z+Math.cos(p.dir)*d,-.48)
   }

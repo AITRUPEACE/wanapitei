@@ -2,7 +2,7 @@
 
 **Product requirements for the first complete, local two-player trip**
 
-Baseline v0.2.1 · v0.3.0 through first light · Owner Cris · Working budget 60 developer hours
+Baseline v0.2.1 · v0.4.0 through river terrain and saves · Owner Cris · Working budget 60 developer hours
 
 ## What the players should remember
 
@@ -12,16 +12,16 @@ The first release should feel like spending one unhurried evening together. The 
 
 ## Where to start
 
-Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **M1 and M2 are implemented in v0.3.0.** Choose Our trip to play through the first evening and keep fishing at dawn. During play use Y or L to open the camp list. The first playable bank is provisional. M3 covers terrain and recovery. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
+Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **M1–M3 are implemented in v0.4.0.** Choose Our trip to play through the first evening and keep fishing at dawn. During play use Y or L to open the camp list. Press I or View in play and step left once to compare the rock point, pool, clearing and crossing from above. M4 begins at the moored inflatable. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
 
-| Area | In v0.3.0 | Needed for the trip |
+| Area | In v0.4.0 | Needed for the trip |
 | --- | --- | --- |
 | Players | Two independent seats, rounded procedural campers, shared adaptive camera, keyboard and controller paths | Retain player identity across chapters. Reuse the two-seat rest vote pattern for boarding. |
 | Fishing | Direction, hold for range, bites, rod pressure, drag, partner net, keep or release, cook | Preserve feel and shared supper. Add dock retrieval. |
-| River | Provisional bank and dock, tent pitching, wood, fire, supper, shared sleep and dawn | Walkable rock shelf and forest clearing. Keep the evening playable. |
+| River | Walkable rock point and hill, shaded fishing pool, stepping stones, tent pitching, wood, fire, supper and dawn | Preserve the evening and separate launch from fishing. The old dock remains in Free fishing. |
 | Our places | 26 seconds of interactive camera shots, three isolated sets | Convert the places into connected playable spaces one at a time. |
 | Travel and ending | A moving boat on a miniature map and a view of a closed camper | Steering, landing, a key puzzle, a small interior and a deliberate final moment. |
-| Persistence | A reload starts over | Optional local checkpoints at stable transitions, graceful fallback if storage fails. |
+| Persistence | Validated local checkpoints after supper and at dawn, resume, confirmed restart, memory fallback | Extend stable spawns to launch, docking, key and ending. |
 
 ### Product boundaries
 
@@ -63,10 +63,10 @@ Keep the current faceted forest, warm grass, turquoise water, readable white foa
 | Cris | Round glasses, short beard, teal hat and jacket, orange scarf, mint line | In the close view the glasses sit above the cheeks. The pole clears his face at full load. |
 | Both | Broad cheeks, tapered chin, tiny nose, rounded mitts, continuous sleeves and boots, low centre of gravity | Keep the current shoulders, grip path and ground pivot. Inspect front, back, idle, walk, both cast directions, counter-pull, net and landing. Avoid cube heads, rectangular limb joints or hard seams around hat rims. |
 | Riverbank | A low ring of blackened stones and logs, trunks framing a clear centre, ferns at a granite lip, still water nearest the viewer | From the fire, see a low broken shelf crossing the current and a rising mixed forest behind. Fade trees between a player and the camera. |
-| Route | On the overview, camp sits on the left of the incoming river below the crossing. Whitewater fans into a round basin with an islet and two channels on the right. | Preserve the order of reveals. Keep the fast water readable from the calm casting pocket. The destination is an invented link between two memories. |
+| Route | In the overhead view, camp is left of the river. The shaded pool is just upstream of the forked point. The high ledge and crossing stones sit downstream. Rapids pass on both sides of a wooded island into the lake. | Preserve the order of reveals. Keep the fast water readable from the calm casting pocket. The destination is an invented link between two memories. |
 | Clearing | Lead with the dartboard and red striped hammock. Reveal the vintage cream trailer, horizontal brown and teal trim, front window visor, paddle at the hitch and guitar case. | Two blue chairs and two mugs on the patterned rug. Include the awning bell. Front and porch should be readable together. Fade the canopy near the steps. |
 
-The current cameras are inspiration and reusable paths. The miniature and actual playspace use different scales. Build independent walkable river and camper sets. Keep the dock at the camper in story mode. The original dock at river camp remains in free fishing. Use the existing character scale and original palette before adding any postprocessing. Cosmetic polish can add a blink, a slight head turn toward a partner's catch, a catch pose and a small bob of the hat.
+The current cameras are inspiration and reusable paths. The miniature and actual playspace use different scales. Reuse the playable river and build the camper separately. Keep the dock at the camper in story mode. The original dock at river camp remains in free fishing. Use the existing character scale and original palette before adding any postprocessing. Cosmetic polish can add a blink, a slight head turn toward a partner's catch, a catch pose and a small bob of the hat.
 
 ## Engineering contract
 
@@ -78,13 +78,15 @@ The current cameras are inspiration and reusable paths. The miniature and actual
 
 **Camera and controls.** Maintain the angled orthographic view and 11.5 m soft leash on foot. Keep both heads, aim targets, floats and fish readable above both HUD panels. Damp departures and returns. When aboard, damp the shared target toward the next channel bend. Disable leash calculations only while the boat owns both positions. Support Menu to pause, B to back out, and the existing keyboard lanes. Preserve no-surprise-cast behaviour across a blur, controller loss, guide and preview. Replace colour-only hints with text or shapes. Do not require sound.
 
-**Terrain.** Extract a metre-based scene layout with spawns, safe spots, shoreline samples, obstacles, cast masks and interaction anchors. The current bank equation appears in both `src/sim.ts` and the shader in `src/art.ts`. Generate both from the same samples or parameters. Keep the model and collision origin together. Run a swept cast test against new obstructions. Preflight a route between every pair of required interaction areas. Never spawn inside a newly solid prop.
+**Terrain.** Use `src/river/layout.ts` for spawns, safe spots, the bank profile, obstacles, cast masks and interaction anchors. Local +x points upstream and +z across a roughly 25 m channel. The incoming river runs down the overhead view. The trip shader and simulation interpolate the same metre-based samples. Preserve the separate Free fishing bank in `src/art.ts`. Keep the model and collision origin together. Run a swept cast test against new obstructions. Preflight a route between every pair of required interaction areas. Never spawn inside a newly solid prop.
+
+**Map continuity for M4.** Start at the sheltered mooring. Let the bow pass the bare point and the crossing before the island divides the water. Keep the rocky hill on the camp side, let the basin open up, then use the second camp on the left shore as a landmark on the way to the camper. The walk ends at the last stepping stone in M3. The island, second camp and destination are outside the walking area. Preserve a clear boat route past the shallows when building the travel set.
 
 **Boat.** Model travel through rapids as distance along a sampled centreline plus lateral offset. Start tuning at 45–70 seconds of current. Clamp lateral motion to channel width minus the hull radius. Use the mean of active inputs with a dead zone, so one idle seat never cuts the other seat's power. Ease back toward centre at neutral. In the lake, switch to a bounded surface with an assisted path to the dock. Store the last safe progress point. After three seconds without downstream progress in the rapids, place the boat on the next clear sample. No real-world route or physics accuracy is implied.
 
 **Story and shots.** Add chapter triggers to progress events. Use typed shot lists like `src/places/timeline.ts` with camera and target points, duration, caption and an explicit end event. Do not run gameplay updates during a modal shot. Skip and normal completion must commit exactly once and place both players in the same safe state. Keep the preview independent of story progression. Release set-specific buffers and textures on disposal or reuse a bounded cache. No video downloads.
 
-**Recovery.** Write a versioned checkpoint after supper, at launch, on docking, after key retrieval and before the final interaction. Save only stable story data and safe spawn IDs. Never serialize live gamepad indices, pending votes, held input, rod states or a running camera shot. Resume to the last safe place. Check storage with try/catch, validate versions and values, ignore corrupt data and keep the game playable if saving is unavailable. Show a discreet “This trip is in memory only” notice when necessary. Offer restart with confirmation. Clear votes on pause, disconnection, cancellation or scene change.
+**Recovery.** The first two versioned checkpoints are supper and dawn. Add checkpoints at launch, on docking, after key retrieval and before the final interaction. Save only stable story data and safe spawn IDs. Never serialize live gamepad indices, pending votes, held input, rod states or a running camera shot. Resume to the last safe place. Check storage with try/catch, validate versions and values, ignore corrupt data and keep the game playable if saving is unavailable. Show a discreet “This trip is in memory only” notice when necessary. Offer restart with confirmation. Clear votes on pause, disconnection, cancellation or scene change.
 
 ## Work orders and estimates
 

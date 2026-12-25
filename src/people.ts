@@ -122,7 +122,7 @@ export function playerView(scene:T.Object3D,id:number){
  scene.add(marker,shadow,pole.base,string.mesh,bob,water,aim,bull,wake,...fish,net,dots.mesh,drops.mesh)
  const anchor=v(0,0,0),floatAnchor=v(0,0,0),hand=v(0,0,0),end=v(0,0,0),path=v(0,0,0)
  return {anchor,floatAnchor,update:(p:Angler,t:number,a:number)=>{
-  const x=mix(p.px,p.x,a),z=mix(p.pz,p.z,a),y=ground(x,z)
+  const x=mix(p.px,p.x,a),z=mix(p.pz,p.z,a),y=ground(x,z,p.river)
   const f=p.f,moving=clamp(Math.hypot(p.px-p.x,p.pz-p.z)*21,0,1)
   const reel=f?.phase==='reel',done=f?.phase==='land',air=f?.phase==='flight'
   const stride=Math.sin(p.steps)*moving

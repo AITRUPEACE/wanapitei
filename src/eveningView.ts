@@ -82,10 +82,10 @@ export function eveningView(scene:T.Scene,world:World,sun:T.DirectionalLight,hem
   camera.fov=2*Math.atan(Math.tan(Math.PI*49/360)*clamp(1.57/aspect,1,1.85))*180/Math.PI
   camera.updateProjectionMatrix()
   if(intro){
-   const set=riverSet()
+   camera.fov=69*Math.min(1.4,Math.max(1,1.46/aspect))
+   camera.updateProjectionMatrix()
    arrivalCamera(camera,world.shotTick)
-   set.update(world.shotTick/60)
-   return {scene:set.scene,camera}
+   return {scene,camera}
   }
   sun.color.setHex(0x8aa4ff);sun.intensity=.19
   hemi.color.setHex(0x7d93db);hemi.groundColor.setHex(0x745b99);hemi.intensity=.49
