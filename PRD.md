@@ -2,7 +2,7 @@
 
 **Product requirements for the first complete, local two-player trip**
 
-Baseline v0.2.1 · Proposed v0.3 story build · Owner Cris · Working budget 60 developer hours
+Baseline v0.2.1 · v0.3.0 through first light · Owner Cris · Working budget 60 developer hours
 
 ## What the players should remember
 
@@ -12,13 +12,13 @@ The first release should feel like spending one unhurried evening together. The 
 
 ## Where to start
 
-Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **Implement M1 only for the first change.** The rest of this document sets the interfaces and the review criteria for subsequent changes. Each milestone should leave the existing fishing game playable.
+Read [CLAUDE.md](CLAUDE.md) and [README.md](README.md). Run the baseline checks. Play once and view **Our places** from the title with T. **M1 and M2 are implemented in v0.3.0.** Choose Our trip to play through the first evening and keep fishing at dawn. During play use Y or L to open the camp list. The first playable bank is provisional. M3 covers terrain and recovery. See the handoff for smaller independent art assignments. Each milestone should leave the existing fishing game playable.
 
-| Area | In v0.2.1 today | Needed for the trip |
+| Area | In v0.3.0 | Needed for the trip |
 | --- | --- | --- |
-| Players | Two independent seats, rounded procedural campers, shared adaptive camera, keyboard and controller paths | Retain player identity across chapters. Add shared confirmations. |
-| Fishing | Direction, hold for range, bites, rod pressure, drag, partner net, keep or release, cook | Preserve feel. Connect one cooked catch to shared progress. |
-| River | Provisional playable bank, dock, two assembled tents, lit fire, moored dinghy | Walkable rock shelf and forest clearing. Set up camp and sleep. |
+| Players | Two independent seats, rounded procedural campers, shared adaptive camera, keyboard and controller paths | Retain player identity across chapters. Reuse the two-seat rest vote pattern for boarding. |
+| Fishing | Direction, hold for range, bites, rod pressure, drag, partner net, keep or release, cook | Preserve feel and shared supper. Add dock retrieval. |
+| River | Provisional bank and dock, tent pitching, wood, fire, supper, shared sleep and dawn | Walkable rock shelf and forest clearing. Keep the evening playable. |
 | Our places | 26 seconds of interactive camera shots, three isolated sets | Convert the places into connected playable spaces one at a time. |
 | Travel and ending | A moving boat on a miniature map and a view of a closed camper | Steering, landing, a key puzzle, a small interior and a deliberate final moment. |
 | Persistence | A reload starts over | Optional local checkpoints at stable transitions, graceful fallback if storage fails. |
@@ -74,7 +74,7 @@ The current cameras are inspiration and reusable paths. The miniature and actual
 
 **Simulation.** `World.step` runs at 60 Hz with a five-step catch-up cap. Use integer ticks for holds and deterministic movement. Put quest rules in pure functions. Rendering reads snapshots and interpolates. DOM events, scene traversal and real time must never determine whether an objective is complete. When starting the trip, offer **Our trip** and **Free fishing**. Preserve direct access to the latter throughout development.
 
-**Actions.** Priority for each player is modal consent, existing rod or net action, a nearby eligible story interaction, then open-water casting. Resolve context once and use it for both the HUD and simulation. Never accept an invitation using the press that kept a fish or joined a seat. Within a tick, order shared changes by seat index and recalculate eligibility after every accepted event. Leave the other camper free to move during personal actions.
+**Actions.** Resolve existing rod or net actions first, then a pending invitation, a nearby eligible story interaction and finally open-water casting. Resolve context once and use it for both the HUD and simulation. Never accept an invitation using the press that kept a fish or joined a seat. Within a tick, order shared changes by seat index and recalculate eligibility after every accepted event. Leave the other camper free to move during personal actions.
 
 **Camera and controls.** Maintain the angled orthographic view and 11.5 m soft leash on foot. Keep both heads, aim targets, floats and fish readable above both HUD panels. Damp departures and returns. When aboard, damp the shared target toward the next channel bend. Disable leash calculations only while the boat owns both positions. Support Menu to pause, B to back out, and the existing keyboard lanes. Preserve no-surprise-cast behaviour across a blur, controller loss, guide and preview. Replace colour-only hints with text or shapes. Do not require sound.
 
@@ -103,9 +103,9 @@ The estimates are a planning budget for one developer familiar with JavaScript. 
 
 If the schedule slips, shorten the boat ride to an assisted glide with steering, treat the channels as scenery, reuse the dock mesh and frame the interior as one tabletop interaction. Defer optional poses and extra dialogue. Preserve the ability to fish together, the campsite view, the journey, the recognisable camper and an unhurried ending.
 
-## M1 • First change specification
+## M1 • Implemented rules contract
 
-Create `src/trip.ts` and `tests/trip.test.mjs`. No imports from Three.js, browser globals, the render loop or application state. No wiring until M2. Use named events with a discriminated union. The following is the expected public surface.
+Create `src/trip.ts` and `tests/trip.test.mjs`. No imports from Three.js, browser globals, the render loop or application state. M2 handles integration in `src/sim.ts`. Use named events with a discriminated union. The following is the expected public surface.
 
 ~~~ts
 type Seat = 0 | 1
@@ -133,7 +133,7 @@ export function applyCamp(camp: Camp, event: CampEvent, availableFish: number):
 - Wood IDs represent the two original pickups. Ignition requires both and leaves their collected flags set. Either tent can go up at any time in the evening. Only the first valid cook at a lit fire with a positive integer stock consumes one fish. Supper stays true after its toast expires.
 - Use `sum(player.kept) - world.cooked` as the only fish inventory in M2. The caller applies `consumeFish` immediately before the next action. The existing `world.meal` counts down and cannot indicate durable completion. Do not add another fish counter. Keep the legacy cook path exclusive to free fishing.
 - Rest requires both tents and supper. Two different seats vote. Repeated presses by one seat have no further effect. Cancellation clears both votes. The second distinct vote advances to morning exactly once, clears votes and extinguishes the fire. Remaining camp events in the morning have no effect.
-- Cover both construction orders, duplicate wood and tent IDs, early ignite and cook, zero and invalid stock, two cooks in one tick, rejected rest, vote cancellation and re-vote, immutable input, fresh instances, repeated morning events and a full successful trace. Return the changed files, test output and a brief M2 integration note.
+- Cover both construction orders, duplicate wood and tent IDs, early ignite and cook, zero and invalid stock, two cooks in one tick, rejected rest, vote cancellation and re-vote, immutable input, fresh instances, repeated morning events and a full successful trace. Keep the full evening trace in `tests/evening.test.mjs` passing.
 
 ## Release checks
 

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {FIRE,DOCK,tents,chairs,forest,boulders,rapids,shore,mix} from './sim.ts'
+import {FIRE,DOCK,type World,chairs,forest,boulders,rapids,shore,mix} from './sim.ts'
 declare const ASSET_DATA:Record<string,string>
 const p3=new T.Vector3(),m3=new T.Matrix4(),rot=new T.Quaternion(),sc=new T.Vector3(),e=new T.Euler()
 const tint=new T.Color(),clr=new T.Color()
@@ -172,13 +172,13 @@ function makeWoods(){
  return [b.mesh(),d.mesh()]
 }
 function water(){
- const uni={t:{value:0}}
+ const uni={t:{value:0},dusk:{value:0},mist:{value:0}}
  const plane=new T.PlaneGeometry(86,60)
  const material=new T.ShaderMaterial({
   uniforms:uni,
   vertexShader:`varying vec2 p;
   void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`varying vec2 p;uniform float t;
+  fragmentShader:`varying vec2 p;uniform float t,dusk,mist;
   float hash(vec2 q){return fract(sin(dot(q,vec2(87.13,48.38)))*3721.923);}
   float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
   void main(){
@@ -198,6 +198,11 @@ function water(){
    if(abs(coast-.442-.045*sin(t*2.3))<.039)c=vec3(.88,.98,.85);
    float dock=1.-smoothstep(1.02,1.52,abs(p.x-2.27));c*=1.-.37*dock*(1.-smoothstep(4.7,5.1,p.y));
    float boat=length((p-vec2(4.23,2.14))*vec2(.83,.54));c*=1.-.38*(1.-smoothstep(.72,1.02,boat));
+   vec3 sunset=c*vec3(.69,.46,.74)+vec3(.16,.028,.077);
+   sunset+=vec3(.56,.24,.07)*smoothstep(.52,.94,w*.34+streak*.82)*exp(-.22*abs(p.x+.7));
+   c=mix(c,sunset,dusk);
+   float haze=noise(vec2(p.x*.23-t*.08,p.y*1.33)+n*.29);
+   c=mix(c,vec3(.93,.96,.89),mist*smoothstep(.18,.97,haze)*.52);
    gl_FragColor=vec4(c,1.);}`
  })
  const ocean=new T.Mesh(plane,material)
@@ -223,14 +228,12 @@ occluders.onBeforeCompile=s=>{
    }
  }`)
 }
-export function makeCamp(scene:T.Scene){
+export function makeCamp(scene:T.Scene,world:World){
  const soil=new Batch();beach(soil)
  const woods=makeWoods(); for(const part of woods)part.material=occluders;scene.add(soil.mesh(solid,false),grass(),...woods)
  const b=new Batch()
- for(const [i,[x,z,a]] of tents.entries())place(b,i?'tent-spruce':'tent-ochre',x,G+.018,z,1,a)
  for(const [x,z,a]of chairs)place(b,'chair',x,G+.025,z,1,a)
  place(b,'fire-ring',FIRE[0],G+.025,FIRE[1])
- place(b,'wood',-3.01,.39,-2.47,.92,.3)
  place(b,'dock',DOCK,0,2.31)
  for(const [x,z,s]of boulders)place(b,'granite',x,G,z,s,x)
  const foam=new Batch()
@@ -272,10 +275,19 @@ export function makeCamp(scene:T.Scene){
  const fishBatch=new Batch().oval(0,0,0,.22,.024,.076,0x12515c).cyl(-.21,0,0,.01,.074,.16,0x12515c,4,0,0,-1.57)
  const fishes=new T.InstancedMesh(fishBatch.mesh().geometry,flat,14);fishes.frustumCulled=false;scene.add(fishes)
  return (t:number)=>{
+   const c=world.camp
+   flame.visible=!c||c.fireLit
+   const striking=world.ps.some(p=>p.work?.kind==='ignite'&&p.work.ticks>20)
+   sparks.visible=flame.visible||striking
+   const cooking=c?.phase==='evening'&&c.supper
+   flame.scale.y=cooking?.48:1
+   uni.dusk.value=world.dusk
+   uni.mist.value=c?.phase==='morning'?1:0
    uni.t.value=t;boat.position.set(4.15,.013+.034*Math.sin(t*1.8),2.16)
    boat.rotation.z=.029*Math.sin(t*1.9);boat.rotation.x=.022*Math.sin(t*1.51)
    flame.children.forEach((o,i)=>{o.scale.y=.47+.23*Math.sin(t*8+i*7)+.14*Math.sin(t*13+i*2)+(i===5?.28:0);o.rotation.z=.17*Math.sin(i+t*6)})
-   firelight.intensity=2.84+.52*Math.sin(t*13.4)
+   const flamePower=c?6.84+world.dusk*3+Math.max(0,1-world.fireAge)*4:2.84
+   firelight.intensity=flame.visible?flamePower+.52*Math.sin(t*13.4):striking?.88:0
    for(let i=0;i<sparkles.count;i++){
     const x=((i*23.26+t*.18)%30)-15,z=1.57+((i*29.8)%10)+Math.sin(4*i)*.20
     const s=.013+.048*Math.max(0,Math.cos(i*4.26+t*1.91))**11
@@ -285,7 +297,7 @@ export function makeCamp(scene:T.Scene){
    for(let i=0;i<sparks.count;i++){
     const k=(i*.33+t*.48)%1
     small.position.set(FIRE[0]+Math.sin(i*97)*.28+Math.sin(4*k)*.13,.71+k*1.92,FIRE[1]+.23*Math.cos(t+i))
-    small.scale.setScalar(.036*(1-k));small.updateMatrix();sparks.setMatrixAt(i,small.matrix)
+    small.scale.setScalar((striking?.064:.036)*(1-k));small.updateMatrix();sparks.setMatrixAt(i,small.matrix)
    }
    for(let i=0;i<14;i++){
     const x=(Math.sin(i*36.6+t*.14)*3.25+Math.cos(i*21)*7.1),z=2.09+(i*3.23)%6+Math.sin(i+t*.48)*.28

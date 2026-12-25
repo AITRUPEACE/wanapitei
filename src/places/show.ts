@@ -5,9 +5,9 @@ import {clearing} from './camper.ts'
 import {lengthSeconds,locate,shots,startTime} from './timeline.ts'
 import {clamp} from '../sim.ts'
 
-export function createShow(renderer:T.WebGLRenderer,onExit:()=>void){
+export function createShow(renderer:T.WebGLRenderer,onExit:()=>void,riverSet:typeof river){
  const $=(name:string)=>document.getElementById(name)!
- const stages=[river,miniature,clearing],sets:ReturnType<typeof river>[]=[]
+ const stages=[riverSet,miniature,clearing],sets:ReturnType<typeof river>[]=[]
  const path=(a:number[][])=>new T.CatmullRomCurve3(a.map(p=>new T.Vector3(p[0],p[1],p[2])))
  const routes=shots.map(s=>[path(s.camera),path(s.look)])
  const camera=new T.PerspectiveCamera(50,1,.038,177)

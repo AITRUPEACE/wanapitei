@@ -1,16 +1,23 @@
-# Wanapitei v0.2.1
+# Wanapitei v0.3.0
 
-**Mish ’n’ Cris Adventures II** · A shared-screen fishing trip for two
+**Mish ’n’ Cris Adventures II** · One night on the river · A shared-screen camping trip for two
 
-[Download the offline game](https://github.com/AITRUPEACE/wanapitei/raw/refs/heads/main/Wanapitei.html) · [Product requirements](PRD.md) · [Claude Code handoff](CLAUDE.md) · [Original v0.2](Wanapitei-v0.2.html)
+[Offline game](Wanapitei.html) · [Product requirements](PRD.md) · [Claude Code handoff](CLAUDE.md) · [Original v0.2](Wanapitei-v0.2.html)
 
 Save **Wanapitei.html** and open the downloaded file in Chrome. On GitHub, use the file's **Download raw file** button if needed. The game includes Three.js, the camp, equipment, fonts and river ambience. One file is enough to play offline. Source and assets live separately in this repo.
 
-### New in this version
+## Play the first evening
 
-Mish and Cris have rounder faces, soft jackets, boots and distinct silhouettes. The current fishing world and rod mechanics carry over from v0.2.
+Choose **Our trip** with Enter or A after both controllers join. Either player can skip the three-second arrival. **Free fishing** (Q or RB from the title) starts with both tents up and the fire lit.
 
-Select **Our places** at the title or pause screen to see the ring of stones above the rapids, follow the little boat into the lake and look around the striped camper. These scenes are rendered live. Drag to orbit or scroll to zoom. Either pauses the shot. The 26-second tour is separate from the playable fishing area. Boat steering, pitching tents, the camper puzzle and the ending are planned in the PRD.
+1. Open the camp list with **L** or **Y**. It leaves both players free to move and fish. Follow your own prompt near the sparkling gear.
+2. Hold the action button at each roll for 0.8 seconds. Either player can pitch both tents. Pick up the two wood bundles, one by the dock path and one past the chairs. Hold the action button for a second at the stone ring to strike the flint.
+3. Keep one fish, then tap the action button at the fire. Either camper can cook. One fish feeds both of you. You can catch it before you set up camp.
+4. When both tents are pitched and supper is served, invite your partner to sleep at either tent. The other player can finish a catch first. Press again on the **other seat** to accept. Cancel to stay a little longer. At first light choose **Keep fishing** to return to the bank. Refreshing starts a new game.
+
+**Trying this alone on a keyboard?** Mish starts at the water. Press X to aim, hold X for distance and release. While her line drifts, use WASD and F for Cris to work on camp. A bite will wait. After cooking, invite with F at a tent and accept with X.
+
+**Our places** at the title or pause screen shows the ring of stones above the rapids, the little boat going into the lake and the striped camper. Drag to orbit or scroll to zoom. Either pauses the shot. The 26-second tour is separate from the playable campsite. The boat remains moored in this build.
 
 | Preview action | Keyboard | Joined Xbox pad |
 | --- | --- | --- |
@@ -36,6 +43,10 @@ The end of the dock has the widest arc. The campsite bank also works. Gold marks
 | --- | --- | --- | --- |
 | Walk or work the rod | Left stick or D-pad | Arrows | W A S D |
 | Run | Hold RB | Hold / | Hold left Shift |
+| Gather / cook / invite / accept | A | X | F |
+| Pitch / light | Hold A | Hold X | Hold F |
+| Camp list | Y in play | L | L |
+| Skip arrival or night / continue at dawn | A | Space | Space |
 | Take out rod | Tap A at water | X | F |
 | Aim | Point toward open water | Left / right | A / D |
 | Set distance and cast | Hold A, then release | Hold X, release | Hold F, release |
@@ -63,7 +74,7 @@ The end of the dock has the widest arc. The campsite bank also works. Gold marks
 - Use the downloaded file in a regular Chrome tab. Embedded previews can restrict gamepads. If only one seat responds, check that both controllers are connected, focus the tab and press A separately on each pad. Two identical device names are fine. The game uses browser device indices.
 - If local file access to controllers is restricted, use the included loopback server. Run `node serve.mjs` from this folder and open http://127.0.0.1:4173 on the same Mac. This works without installing npm packages. Stop with Ctrl+C.
 - The renderer requires WebGL 2. If the graphics message appears, enable graphics acceleration and relaunch Chrome. If the game is silent, click the speaker button.
-- This version covers walking, fishing, netting and the fire. The campsite is provisional. The boat remains moored. All play is local on a single screen. The game has no saved progress, telemetry, server dependency or online multiplayer.
+- The layout is provisional. The trip ends at the campsite on the second morning. All play is local on a single screen. The game has no saved progress, telemetry, server dependency or online multiplayer.
 
 ## Develop
 
@@ -78,10 +89,31 @@ npm test
 npm run build
 ~~~
 
-The esbuild script compiles the TypeScript with Three.js. It embeds ten GLBs, two fonts, river ambience and license text, then writes Wanapitei.html. Camera positions, targets, durations and captions are data. The renderer moves through the 3D sets without loading video. There is no CDN. `npm start` serves the last build from the local loopback address above.
+The esbuild script compiles the TypeScript with Three.js. It embeds ten GLBs, two fonts, river ambience and license text, then writes Wanapitei.html. Camera positions, targets, durations and captions are data. The renderer moves through the 3D sets without loading video. There is no CDN. `npm start` serves the last build at http://127.0.0.1:4173.
+
+### Work on two features at once
+
+Keep the main checkout available to play. Create a worktree for the second developer or agent. While the first evening PR is open use its branch as the starting point. After it lands, use origin/main.
+
+~~~powershell
+git fetch origin
+git worktree add -b claude/camp-cat ../wanapitei-cat origin/codex/first-evening
+Set-Location ../wanapitei-cat
+npm ci
+npm run dev -- 4174
+~~~
+
+Open http://127.0.0.1:4174 and refresh after editing. The preview rebuilds in memory on each page load. Commit the feature source and tests only. One integrator runs `npm run build` after merging the source changes. [CLAUDE.md](CLAUDE.md) has the cat and camera briefs. The companion hook is available for future work. No cat is visible yet.
+
+### Source map
 
 | Source | What to change |
 | --- | --- |
+| src/trip.ts | Pure camp rules and two-seat rest votes |
+| src/campArt.ts | Tent rolls, footprints, wood, firelight, skillet and plates |
+| src/tripHUD.ts | Camp list, prompts and chapter captions |
+| src/arrival.ts and src/eveningView.ts | River opening, twilight, stars and dawn |
+| src/companion.ts and src/cat/ | Optional visual companion and read-only cues |
 | src/feel.ts | Cast limits, hold time, bite timing, fish profiles, rod response, pressure, stamina and drag |
 | src/sim.ts | Bank, pier, rock coordinates, casting sectors, steering, two-player movement, camera bounds, catches and supper |
 | src/campers.ts | Rounded faces, hair, glasses, clothes and animated part pivots |
@@ -104,9 +136,9 @@ To move the playable map toward the river study, start with the bank shape, moor
 
 ### Verification
 
-The 25 Node tests cover simultaneous casts, a quick tap versus a long hold, independent headings, drift, hook timing, countersteering, tension, lift, drag, landing, partner nets, cancellation, controller reassignment, camera bounds and fixed-step consistency. They include 40 scripted catches with a 350 ms reaction delay and a sweep of 1,321 fishing positions on this map. They also check the new camper rigs, trailer orientation and preview boundaries.
+The 40 Node tests cover simultaneous casts, a quick tap versus a long hold, independent headings, drift, hook timing, countersteering, tension, lift, drag, landing, partner nets, cancellation, controller reassignment, camera bounds and fixed-step consistency. They include 40 scripted catches with a 350 ms reaction delay and a sweep of over 1,300 fishing positions on this map. They also cover the camper rigs, trailer orientation, preview boundaries, both orders of camp work, cancelled holds, duplicate pickups, shared stock, fresh consent, cutscene skipping and a complete walk from spawn to morning.
 
-With Python Playwright and its Chromium browser available, the optional test below checks WebGL rendering, two virtual Xbox controllers, opening the guide, movement, unplugging one pad during a wind-up, rejoining, different release times, opposite rod inputs, two catches, pausing, scene selection, replay and resuming from the preview. It advances some simulation ticks directly.
+With Python Playwright and its Chromium browser available, the optional test below checks WebGL rendering, two virtual Xbox controllers, opening the guide, movement, unplugging one pad during a wind-up, rejoining, different release times, opposite rod inputs, two catches, pausing, scene selection, replay and resuming from the preview. A second run walks from spawn, casts and lands a fish while pitching camp, cooks supper, cancels and repeats the sleep invitation and fishes after dawn. It advances some simulation ticks directly.
 
 ~~~sh
 node build.mjs --test

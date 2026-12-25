@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wanapitei v0.2.1 • Mish ’n’ Cris Adventures</title>
+<title>Wanapitei v0.3.0 • Mish ’n’ Cris Adventures</title>
 <style>STYLE_INJECT</style></head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -15,31 +15,43 @@
 <div id="shade"></div><div id="load"><svg class="crest"><use href="#pines"/></svg><strong>Wanapitei</strong><span id="status">Setting up camp…</span></div>
 <div id="hud" hidden>
  <div id="location"><svg><use href="#pines"/></svg>Wanapitei</div>
+ <button id="journal" hidden aria-controls="list" aria-expanded="false"><svg><use href="#pines"/></svg><span id="chapter">Evening</span><kbd id="listKey">L</kbd></button>
+ <section id="list" hidden aria-label="Camp list">
+  <small>WANAPITEI RIVER</small><h2>Camp for two</h2>
+  <div id="tasks"></div><p id="hint"></p>
+ </section>
  <div id="notice"></div>
  <div id="tags"></div>
  <div id="cards"></div>
+</div>
+<div id="story" hidden>
+ <div id="veil"></div>
+ <div id="caption"><small id="stamp"></small><strong id="sceneTitle"></strong><span id="memory"></span></div>
+ <button id="forward"></button>
 </div>
 <div id="panel" hidden>
  <div id="menu">
   <div id="brand"><svg class="crest"><use href="#pines"/></svg><span>Mish ’n’ Cris Adventures <em>II</em></span></div>
   <h1 id="title">Wanapitei</h1>
-  <div id="subtitle">A fishing trip for two</div>
+  <div id="subtitle">One night on the river</div>
   <div id="seats"></div>
   <div id="tip">Press A on each controller. Mish joins first.</div>
-  <div id="actions"><button id="start">Head to camp <span>↵</span></button><button id="guide">Controls</button></div>
-  <button id="places">▶ &nbsp; Our places &nbsp; · &nbsp; 26 sec</button>
+  <div id="actions"><button id="start">Our trip</button><button id="free">Free fishing</button></div>
+  <div id="other"><button id="guide">Controls</button><button id="places">Our places</button></div>
   <button id="swap">Swap controllers · Y</button>
  </div>
  <div id="help" hidden>
   <h2>At the river</h2>
-  <p>Cast side by side from the bank or dock.</p>
+  <p>Take a rod to the water while your partner sets up camp.</p>
   <table><thead><tr><th>Action</th><th>Xbox</th><th>Mish</th><th>Cris</th></tr></thead>
   <tbody><tr><td>Walk / aim / rod</td><td>Left stick</td><td>Arrows</td><td>WASD</td></tr>
-  <tr><td>Cast / hook / reel</td><td>A</td><td>X</td><td>F</td></tr>
+  <tr><td>Work / cast / reel</td><td>A</td><td>X</td><td>F</td></tr>
   <tr><td>Cancel / release</td><td>B</td><td>Z</td><td>G</td></tr>
   <tr><td>Help with net</td><td>Hold X</td><td>C</td><td>R</td></tr>
   <tr><td>Run</td><td>RB</td><td>/</td><td>Shift</td></tr>
+  <tr><td>Camp list</td><td>Y</td><td colspan="2">L</td></tr>
   <tr><td>Pause</td><td>Menu</td><td colspan="2">Escape</td></tr></tbody></table>
+  <p><b>Camp.</b> Hold A at a tent roll. Tap A to gather each wood bundle. Hold A at the stones to light the fire. Cook one kept fish and visit a tent to invite your partner to sleep.</p>
   <p><b>Cast.</b> Tap A to aim with the left stick. Hold A for distance, then release. Tap A at the big splash to hook.</p>
   <p><b>Fight.</b> Follow the arrow with the stick. Hold A to reel. If tension turns red, release A and lower the rod. Lift between runs.</p>
   <p><b>Land.</b> Keep with A or release with B. Cook at the fire. On keyboard, use your fishing key in place of A.</p>

@@ -1,37 +1,51 @@
 # Working on Wanapitei
 
-Read [PRD.md](PRD.md) for the product, sequence and test gates. Read [README.md](README.md) for controls and the source map. This is an existing offline Three.js and TypeScript game for two people sharing a TV. Preserve the short path from opening one file to casting a line together.
+Start with [PRD.md](PRD.md) and [README.md](README.md). This is a Three.js and TypeScript game for two people sharing a TV. The first evening works through dawn. Choose the assignment Cris requested. The cat and the opening camera are optional independent changes.
 
-## First assignment
+## Parallel development
 
-If asked to start the trip, take **M1 only**. Add the pure evening camp reducer in `src/trip.ts` and Node tests in `tests/trip.test.mjs`. Use the interface, guard conditions and traces in the PRD. Test two actions landing in one simulation tick and two distinct players confirming sleep. Keep the functions free of browser APIs, Three.js and timers. No visible changes are expected in M1. Leave the inputs, fishing, presentation and generated builds untouched. Summarize what M2 will need to call.
+One worktree and one branch per collaborator. Start each branch at the same reviewed source commit. If the first evening PR is still open, base companion work on `origin/codex/first-evening` and target that branch for review. After integration, use `origin/main`. Keep separate installs in each worktree.
+
+`Wanapitei.html` is generated. Use `npm run dev -- 4174` and refresh Chrome to preview changes directly from source. Use 4175 for a second collaborator. The preview compiles in memory. Commit only assigned source and tests on parallel branches. One integrator rebuilds and commits the offline file after combining the source changes. Never merge minified bundles by hand. Leave the original v0.2 snapshot alone.
+
+## Assignment A · Tuxedo cat
+
+Copy this brief into a session in the companion worktree.
+
+> Build a small, expressive tuxedo cat for the river camp. Own only `src/cat/` and `tests/cat.test.mjs`. Implement `createCat(root)` in `src/cat/index.ts`. Return a function receiving the existing read-only `CatFrame` from `src/companion.ts`. Use original rounded Three.js shapes with a white bib, white paws, whiskers and an animated tail. Let the cat peek out near a tree, watch the angler when a rod bends, then curl up by a chair after supper. Give it one quiet look toward the stars at twilight. Keep it small enough to read at TV distance without covering anyone’s face or prompts.
+>
+> Use simulation seconds for motion. Pause must freeze the cat. Keep it on dry ground, away from the fire, tent footprints and walking routes. The scene controls visibility during Free fishing and cinematics. Reuse meshes. No inputs, collisions, dialogue, inventory changes, quest gates, network calls or new dependencies. No edits to cameras, other modules or generated files. Add tests for idle, either player reeling, supper, frozen time and a bounded mesh count. Run the source checks and use port 4174 for a visual check. Report files changed, tests run, and anything that still needs a TV check. Stop for review before integration.
+
+The host already creates a group in `src/scene.ts`. It never passes the cat a live World or a controller. Each camper cue contains x, z, rod phase and number of fish kept. The y coordinate of the ground is 0.36 m. Read `src/sim.ts` for landmarks. Do not add a new game loop.
+
+## Assignment B · Opening camera
+
+> Polish the first view through the two trunks over the stone ring into the rapids. Own `src/arrival.ts` and optionally `tests/arrival.test.mjs`. Keep the existing 180-tick arrival and the fade at tick 124. Animate the supplied camera from the tick alone. Preserve the ability to skip and the handoff to the co-op camera. Keep the title tour independent. Do not edit the world, camp rendering, controls or compiled HTML. Check 16∶9 and a narrower laptop screen, skipped and watched arrival, and a first cast on both seats. Use port 4175.
+
+## M3a · Playable terrain
+
+Take this only when assigned. Start from the firepit composition in `src/places/river.ts`. Extract a shared bank profile for the playable ground, shoreline shader and cast masks in `src/art.ts` and `src/sim.ts`. Preserve the dock for free fishing. Test paths from both spawns to wood, tents, fire and water. Sweep casting sectors against the new granite and verify camera margins. Run the full evening walk again. Keep checkpoint work, boarding and horse riding separate.
 
 ## Development loop
 
-Use Node 24. Run these checks before and after the change.
+Use Node 24. Run these checks in the worktree.
 
 ~~~sh
 npm ci
 npm run check
 npm test
-npm run build
+npm run dev -- 4174
 ~~~
 
-With Python Playwright and a Chromium executable, run the additional integration check. Set the optional `CHROMIUM_PATH` environment variable to use a specific browser.
+For integration, rebuild the offline game once. With Python Playwright and Chromium available, exercise both modes. Set `CHROMIUM_PATH` to use a specific browser.
 
 ~~~sh
+npm run build
 node build.mjs --test
 python3 tests/browser.py
 ~~~
 
-Open `Wanapitei.html` in Chrome or use `npm start` and open the loopback URL. Press T at the title to inspect three scene studies. Press Escape to return and Enter to play. Record any unavailable browser or physical device tests honestly.
-
-## Editing rules
-
-- Keep the assignment small. Work on the requested milestone and leave the branch buildable. Avoid a new framework, networking or backend. Do not publish a site or push unrelated changes.
-- `src/feel.ts` owns fixed-step rod mechanics. `src/sim.ts` owns the two campers, world rules and camera bounds. Keep progress decisions in simulation code. Use new input edges for each confirmation. No two actions should spend one fish.
-- `src/places/` contains the preview. Its camera paths, sets and miniature use independent coordinate systems. The preview must never change the fishing world.
-- Preserve the existing character pivots, rounded faces, distinct silhouettes and warm low-poly scenery. Test at shared-screen distance. Avoid copying outside game artwork.
-- Change source and rebuild the current HTML when relevant. Keep the original v0.2 snapshot. Never publish `test.html` or debug hooks. Keep the checked-in default build offline and suitable for public viewing.
-- Keep photos, exact locations, private notes and personal gift assets outside version control. Check the generated output too. Files included by the bundler become visible in the HTML even if their source path is ignored.
-- Finish with changed files, observable behaviour, checks run, failures and the next small task. Distinguish automated checks from actual Mac and Xbox results.
+- Keep rod physics in `src/feel.ts`, camp rules in `src/trip.ts` and world interactions in `src/sim.ts`. Use fresh input edges for each confirmation. Two actions must never spend one fish.
+- The places preview uses independent cameras and coordinates. It must never change the game. Preserve rounded faces, distinct silhouettes and the warm low-poly scenery.
+- Keep private photos, exact locations, personal notes and gift assets outside version control. Check embedded assets too. Never publish test.html or debug hooks.
+- Report observable behaviour, checks and failures. Distinguish automated checks from actual Mac and Xbox results. Leave merging and deployment to the owner.
