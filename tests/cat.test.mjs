@@ -4,13 +4,16 @@ import {spawnSync} from 'node:child_process'
 import * as T from 'three'
 import {createCat} from '../src/cat/index.ts'
 import {companion} from '../src/companion.ts'
-import {haunts,hideout,nooks,offLane,path} from '../src/cat/places.ts'
-import {blockers,chairs,CY,empty,FIRE,forest,shore,SY,valid,World} from '../src/sim.ts'
+import {haunts,hideout,nooks,offLane,path,room} from '../src/cat/places.ts'
+import {arrivals,bankHeight,chairs,crossing,FIRE,obstacles,riverEdge,safeSpots,trees} from '../src/river/layout.ts'
+import {CY,empty,newCast,SY,valid,World} from '../src/sim.ts'
 
 const at = (x,z,rod=null,kept=0) => ({x,z,rod,kept})
 const apart = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const fire = {x:FIRE[0],z:FIRE[1]}
-const home = [at(-.4,-.25),at(1.15,-.83)]
+const home = arrivals.map(([x,z]) => at(x,z)), bank = [at(-3.4,-.35),at(-1.2,-.4)], tips = [at(.95,5.05),at(2.95,4.3)]
+// How far a is to the side of b, and in front of it, as the shared camera sees them.
+const seen = (a,b) => ({side:Math.abs(CY*(a.x-b.x)-SY*(a.z-b.z)),front:SY*(a.x-b.x)+CY*(a.z-b.z)})
 
 // Drives the cat the way the scene does, with fresh values for every frame.
 function stage(cues={}) {
@@ -44,19 +47,20 @@ function stage(cues={}) {
 const bones = cat => { const list = [cat]; cat.traverse(o => o.isBone && list.push(o)); return list }
 const meshes = root => { const list = []; root.traverse(o => o.isMesh && list.push(o)); return list }
 
-// Dry, and clear of everything the campers bump into. Checked against the simulation, not the cat's own map.
+// Dry, off the stepping stones and clear of everything the campers bump into. Checked against the river, not the cat's own map.
 function safe({x,z}) {
-  return z<shore(x)-.19 && Math.hypot(x-FIRE[0],z-FIRE[1])>1
-    && blockers.every(([a,b,r]) => Math.hypot(x-a,z-b)>r+.05)
+  return z<riverEdge(x)-.3 && !crossing(x,z) && Math.hypot(x-FIRE[0],z-FIRE[1])>1
+    && obstacles.every(([a,b,r]) => Math.hypot(x-a,z-b)>r+.05)
 }
 
 test('It hides by the pine, peeks out and then keeps to quiet corners of the camp', () => {
   const s = stage(), start = s.cat.position.clone(), rests = []
-  const [px,pz] = forest.toSorted((a,b) => Math.hypot(a[0]-start.x,a[1]-start.z)-Math.hypot(b[0]-start.x,b[1]-start.z))[0]
-  assert.ok(Math.hypot(px-start.x,pz-start.z)<.7,'starts behind a trunk')
+  const behind = t => apart(s.cat.position,t)<.9 && seen(s.cat.position,t).front<0, aside = t => seen(s.cat.position,t).side
+  const pine = trees.map(([x,z,r]) => ({x,z,r})).find(t => behind(t) && aside(t)<t.r)
+  assert.ok(pine,'starts behind a trunk')
   s.run(6)
-  assert.ok(apart(s.cat.position,start)>.7,'has edged out')
-  assert.ok(Math.hypot(px-s.cat.position.x,pz-s.cat.position.z)<1.5,'without leaving cover')
+  assert.ok(aside(pine)>pine.r+.1,'has edged out')
+  assert.ok(behind(pine),'without leaving cover')
   let still = 0, last = s.cat.position.clone()
   s.run(240,{},() => {
     const p = s.cat.position
@@ -72,18 +76,20 @@ test('It hides by the pine, peeks out and then keeps to quiet corners of the cam
 })
 
 test('Either angler gets company, and a bent rod gets all of its attention', () => {
-  for (const seat of [0,1]) {
-    const s = stage(), spots = [at(-1.2,-.4),at(3.7,.3)], angler = spots[seat]
+  // On the bank below the fire, and out on the two tips of the point.
+  for (const spots of [bank,tips]) for (const seat of [0,1]) {
+    const s = stage(), angler = spots[seat], {bearing} = newCast({...angler,index:seat,river:true,casts:0})
     const cue = rod => ({campers:spots.map((p,i) => i===seat ? {...p,rod} : p)})
+    for (const p of spots) assert.ok(valid(p.x,p.z,true))
     s.run(30)
     s.run(12,cue('drift'))
-    const dx = s.cat.position.x-angler.x, dz = s.cat.position.z-angler.z
-    assert.ok(Math.hypot(dx,dz)<2.4,'sits near the angler')
-    assert.ok(Math.abs(CY*dx-SY*dz)>.6,'and beside them on screen, clear of the rod')
+    assert.ok(apart(s.cat.position,angler)<2.4,'sits near the angler')
+    assert.ok(seen(s.cat.position,angler).side>.6,'and beside them on screen, clear of the rod')
+    assert.ok(safe(s.cat.position))
     // Land a few fish at different moments. It never takes long to notice.
     for (const fight of [5,3.3,3.7,4.1]) {
       s.run(fight,cue('reel'))
-      const line = new T.Vector3(angler.x-s.cat.position.x,0,angler.z+3-s.cat.position.z).normalize()
+      const line = new T.Vector3(angler.x+3.5*Math.sin(bearing)-s.cat.position.x,0,angler.z+3.5*Math.cos(bearing)-s.cat.position.z).normalize()
       assert.ok(s.look().setY(0).normalize().dot(line)>.8,'watches the line')
       const low = s.tall
       s.run(1.3,cue('land'))
@@ -118,6 +124,31 @@ test('It walks on four feet that stay where they are put', () => {
   assert.ok(ticks>300 && planted/ticks>2.2,`${(planted/ticks).toFixed(2)} paws down on average`)
   assert.ok(adrift/ticks<.02,`${adrift} of ${ticks} ticks with nothing on the ground`)
   assert.ok(Math.min(...steps)>12 && Math.min(...steps)>.75*Math.max(...steps),`steps taken ${steps}`)
+})
+
+test('Paws rest on the rock, however it slopes', () => {
+  // From camp over the steep side of the shelf and back, then out on the point.
+  const s = stage(), shelf = at(-11.4,3.2), lifted = []
+  const slope = ({x,z}) => Math.hypot(bankHeight(x+.1,z)-bankHeight(x-.1,z),bankHeight(x,z+.1)-bankHeight(x,z-.1))/.2
+  let was = s.paws(), planted = 0, steepest = 0
+  const measure = () => {
+    const paws = s.paws(), shade = s.cat.getObjectByName('shadow').getWorldPosition(new T.Vector3())
+    paws.forEach((p,i) => {
+      if (p.distanceTo(was[i])>.0015) return
+      planted++; steepest = Math.max(steepest,slope(p))
+      // Half the thickness of a paw, and the soles of everyone's boots.
+      if (Math.abs(p.y-bankHeight(p.x,p.z)-.056)>.012) lifted.push(p)
+    })
+    assert.ok(Math.abs(shade.y-bankHeight(shade.x,shade.z)-.044)<.035,'the shadow lies on the ground')
+    was = paws
+  }
+  s.run(20)
+  s.run(30,{campers:[{...shelf,rod:'drift'},at(-9.6,1.4)]},measure)
+  assert.ok(apart(s.cat.position,shelf)<2.4)
+  s.run(30,{campers:[{...tips[0],rod:'reel'},home[1]]},measure)
+  assert.ok(planted>5000 && steepest>.3,`${planted} paws down, slopes up to ${steepest.toFixed(2)}`)
+  // It may hold one up for a wash or a hop.
+  assert.ok(lifted.length/planted<.04,`${lifted.length} of ${planted} in the air`)
 })
 
 test('A catch let go while it is still running over ends in a sit, not in legs walking on the spot', () => {
@@ -162,11 +193,25 @@ test('Supper means begging, one look at the stars and a nap beside a chair', () 
   assert.ok(apart(s.cat.position,bed)<.01)
 })
 
+test('Continue after supper finds it in bed. It lifts its head, and that is all', () => {
+  const s = stage({fireLit:true,supper:true,campers:safeSpots.hearth.map(([x,z]) => at(x,z,null,1))}), bed = s.cat.position.clone()
+  assert.ok(nooks.some(n => apart(n,bed)<.01))
+  let hello = 0, naps = 0
+  s.run(6,{},() => { if (!s.asleep) hello++ })
+  assert.ok(hello>120,'opens its eyes for them')
+  s.run(40,{},() => {
+    if (s.asleep) naps++
+    assert.ok(s.hips<.1 && apart(s.cat.position,bed)<.01,'without a second supper')
+  })
+  assert.ok(naps>25*60)
+})
+
 test('Morning finds it asleep by the fire. It stretches and gets on with the day', () => {
   const s = stage({phase:'morning',supper:true})
   s.run(1)
   assert.equal(s.asleep,true)
   assert.ok(nooks.some(n => apart(n,s.cat.position)<.01))
+  for (const p of home) assert.ok(seen(p,s.cat.position).side>.6,'with nobody in front of it')
   const bed = s.cat.position.clone()
   let awake = 0, far = 0, bow = 9
   s.run(60,{},() => {
@@ -227,6 +272,36 @@ test('Three meshes for the whole trip, and the scene keeps its group', () => {
   assert.equal(lights,0)
 })
 
+test('It waits for someone to clear a narrow gap instead of pacing', () => {
+  // Between the fire and the water is the only way to the other half of camp.
+  const s = stage(), angler = at(-4.6,-.3,'drift'), friend = at(-2.2,-.4)
+  s.run(16)
+  s.run(24,{campers:[angler,friend]})
+  const stop = s.cat.position.clone()
+  assert.ok(apart(stop,friend)<2 && apart(stop,angler)>3,'stops short of them')
+  s.run(30,{},() => assert.ok(apart(s.cat.position,stop)<.01,'and sits tight'))
+  s.run(25,{campers:[angler,at(1,-1)]})
+  assert.ok(apart(s.cat.position,angler)<2.4,'then carries on')
+})
+
+test('Nobody gets followed onto the stepping stones', () => {
+  const s = stage(), dry = () => assert.ok(safe(s.cat.position))
+  s.run(16)
+  s.run(40,{campers:[at(-9.2,4.9),at(-9.47,3.7)]},dry)
+  s.run(40,{campers:[at(-5.5,10.5),at(-9.2,4.9)]},dry)
+  s.run(40,{campers:[at(1.2,22.4),at(.6,20.8)]},dry)
+})
+
+test('Wherever its own map is open, the river agrees', () => {
+  let open = 0
+  for (let x=-20;x<11.5;x+=.1) for (let z=-6.5;z<6.3;z+=.1) {
+    if (room(x,z)<.1) continue
+    open++
+    assert.ok(safe({x,z}),`${x.toFixed(1)}, ${z.toFixed(1)}`)
+  }
+  assert.ok(open>15000,`${open} points`)
+})
+
 test('Every resting place is safe, off the routes and within reach', () => {
   for (const p of [...haunts,...nooks,hideout.out]) {
     assert.ok(safe(p) && offLane(p.x,p.z)>.35,`${p.x}, ${p.z}`)
@@ -245,28 +320,28 @@ test('Every resting place is safe, off the routes and within reach', () => {
 test('The route planner always answers', () => {
   // Rounding once sent it round in circles on long open walks like these two. A stuck planner would freeze the game,
   // so it runs in a process of its own with a deadline.
-  const long = [[[-6.1,-3.29],[6.03,-5.38],[-2.57,-.65],[-2.73,-.96]],[[-5.81,-3.83],[4.12,-4.97],[-2.75,-.6],[-3.37,-1.52]]]
+  const long = [[[-16.53,-1.41],[10.44,-3.4],[-5.86,-.5],[-12.26,-5.51]],[[-14.1,2.52],[7.2,-5.77],[-16.91,.9],[-4.11,-.73]]]
   const code = `
     const {path,room} = await import(${JSON.stringify(new URL('../src/cat/places.ts',import.meta.url).href)})
     let s = 7, legs = 0
     const rnd = () => { s = Math.imul(s^s>>>15,0x2c1b3c6d)+0x6d2b79f5|0; return ((s^s>>>14)>>>0)/4294967296 }
-    const spot = () => { for (;;) { const x = rnd()*13-6.5, z = rnd()*7-6; if (room(x,z)>.1) return {x,z} } }
+    const spot = () => { for (;;) { const x = rnd()*30-19, z = rnd()*11.6-6; if (room(x,z)>.1) return {x,z} } }
     const go = (from,to,a,b) => { legs += path(from,to,[a,b]).length }
     for (const spots of ${JSON.stringify(long)}) go(...spots.map(([x,z]) => ({x,z})))
-    for (let i=0;i<3000;i++) go(spot(),spot(),spot(),spot())
-    if (!(legs>=3002)) process.exit(2)`
+    for (let i=0;i<2500;i++) go(spot(),spot(),spot(),spot())
+    if (!(legs>=2502)) process.exit(2)`
   const run = spawnSync(process.execPath,['--input-type=module','-e',code],{timeout:15000,encoding:'utf8'})
   assert.equal(run.status,0,run.error?.message ?? run.stderr)
 })
 
 test('It gets out from underfoot', () => {
-  const s = stage(), p = s.cat.position, away = at(9,-3), near = []
+  const s = stage(), p = s.cat.position, away = at(10,-2.5), near = []
   s.run(30)
   for (let n=0;n<60;n++) {
     // Let it settle wherever it likes, then walk straight at it from a side that a camper can come from.
     s.run(4,{campers:[away,away]})
     const sx = Math.sin(n*Math.PI/4), sz = Math.cos(n*Math.PI/4), {x,z} = p
-    if (!Array.from({length:35},(_,i) => valid(x+sx*i/10,z+sz*i/10)).every(Boolean)) continue
+    if (!Array.from({length:35},(_,i) => valid(x+sx*i/10,z+sz*i/10,true)).every(Boolean)) continue
     let far = 3.4, closest = far
     s.run(2,{},() => {
       far -= 3.22/60
@@ -279,7 +354,7 @@ test('It gets out from underfoot', () => {
   near.sort((a,b) => a-b)
   assert.ok(near.length>15,`${near.length} walks`)
   // People can go anywhere they like, so a rare close shave is fine.
-  assert.ok(near[Math.floor(near.length/10)]>.3 && near[near.length>>1]>.6,near.map(d => d.toFixed(2)).join(' '))
+  assert.ok(near[Math.floor(near.length/10)]>.45 && near[near.length>>1]>.75,near.map(d => d.toFixed(2)).join(' '))
 })
 
 test('Two restless campers never push it into anything, and their trip is the same without it', () => {

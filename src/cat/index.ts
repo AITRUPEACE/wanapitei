@@ -1,17 +1,18 @@
 import type {Group} from 'three'
 import type {CatFrame} from '../companion.ts'
+import {bankHeight} from '../river/layout.ts'
 import {Mind} from './mind.ts'
 import {Rig} from './rig.ts'
 
-// The campers' boots stand on the same plane.
-const GROUND = .386
+// The campers' boots stand this far above the rock.
+const SOLE = .026
 
 // A cosmetic companion. The scene owns the root and all visibility changes.
 // The cat only reads the cues it is handed and only moves with simulation time.
 export function createCat(root:Group): ((frame:CatFrame)=>void) | null {
   const rig = new Rig(), mind = new Mind(rig)
   let last:number|null = null
-  rig.ground = GROUND
+  rig.ground = (x,z)=>bankHeight(x,z)+SOLE
   root.add(rig.model.group)
   return frame=>{
     const tick = Math.round(frame.seconds*60)

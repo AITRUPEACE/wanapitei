@@ -1,8 +1,9 @@
 // What the cat wants. Every habit is a small script that yields once per 1/60 s tick.
 // It only sees CatFrame values, and nothing it does reaches the game.
 import type {CatFrame} from '../companion.ts'
-import {YAW} from '../sim.ts'
-import {apart,fire,haunts,hideout,nooks,offLane,path,room,screened,seatBeside,stepAside,type Spot} from './places.ts'
+import {bankHeight} from '../river/layout.ts'
+import {newCast,YAW,type Angler} from '../sim.ts'
+import {apart,barred,fire,haunts,hideout,nooks,offLane,path,room,screened,seatBeside,stepAside,type Spot} from './places.ts'
 import {poses,type Pose,type PoseName} from './poses.ts'
 import {clamp,mix,wrap,type Rig} from './rig.ts'
 
@@ -37,13 +38,16 @@ export class Mind {
 
   constructor(rig:Rig){this.rig = rig}
 
-  // Settle behind the pine for a new evening, or in the warm spot on a new morning.
+  // Settle behind the pine for a new evening. A trip picked up after supper, or in the morning, finds it by the fire.
   begin(frame:CatFrame){
     this.frame = frame;this.phase = frame.phase;this.fedPeople = frame.supper
     this.before = [];this.mood = null
     this.met = this.fed = this.starred = this.asleep = this.woken = false
-    if(frame.phase==='morning')this.turnIn()
-    else{
+    if(frame.phase==='morning')this.turnIn('wake')
+    else if(frame.supper){
+      this.met = this.fed = this.starred = true
+      this.turnIn('sleep')
+    }else{
       this.rig.snap(hideout.behind.x,hideout.behind.z,hideout.heading,this.be('creep'))
       this.start('peek')
     }
@@ -112,7 +116,8 @@ export class Mind {
   // Too close already, or on course to step on the cat within the next second.
   private underfoot(i:Seat){
     const p = this.people[i],v = this.stride[i],x = this.rig.x-p.x,z = this.rig.z-p.z
-    const pace = Math.hypot(v.x,v.z),soon = pace>.8?(x*v.x+z*v.z)/(pace*pace):0,wide = this.asleep?.44:.6
+    // Boots that stay where they are can be a little closer.
+    const pace = Math.hypot(v.x,v.z),soon = pace>.8?(x*v.x+z*v.z)/(pace*pace):0,wide = this.asleep||pace<.3?.44:.6
     return Math.hypot(x,z)<wide||soon>0&&soon<(this.asleep?.5:.8)&&Math.hypot(x-v.x*soon,z-v.z*soon)<wide-.05
   }
 
@@ -145,7 +150,7 @@ export class Mind {
     yield* this.wait(1.7)
     this.gaze = this.nearest()
     yield* this.go(out,.34)
-    yield* this.face(hideout.heading)
+    yield* this.face(this.open(this.bearing(fire)))
     this.sit()
     yield* this.wait(3.2)
     this.met = true
@@ -155,7 +160,7 @@ export class Mind {
   private *roam():Script{
     const spot = this.pickHaunt()
     this.gaze = null
-    yield* this.go(spot,mix(.42,.56,this.rnd()))
+    if(!(yield* this.go(spot,mix(.42,.56,this.rnd())))){this.sit();yield* this.lookAbout(4);return}
     yield* this.face(this.bearing(spot.to),.3)
     const whim = this.rnd(),dusk = this.frame.fireLit
     if(whim<.26){this.sit();yield* this.lookAbout(3+this.rnd()*3);yield* this.groom()}
@@ -168,14 +173,15 @@ export class Mind {
 
   // Keep an angler company, a stride and a half away.
   private *watch():Script{
-    const at = {...this.people[this.who]},seat = this.seat()
-    if(apart(this.rig,seat)>.45)yield* this.go(seat,.66)
+    const at = {...this.people[this.who]},seat = this.seat(),there = apart(this.rig,seat)<.45||(yield* this.go(seat,.66))
     yield* this.face(this.shoreward(),.22)
     this.sit({ear:.7})
     for(let n=1;;n++){
       if(apart(at,this.people[this.who])>.9)return
       this.gaze = this.rnd()<.7?this.water():this.person(this.who)
       yield* this.wait(1.3+this.rnd()*2.4)
+      // Try again once the way might be clear.
+      if(!there&&n%3===0)return
       if(n%5===0&&this.rnd()<.6)yield* this.groom()
     }
   }
@@ -195,7 +201,7 @@ export class Mind {
     for(;;){
       if(landed()){
         // Up on two feet for a proper look, then sit and hope.
-        this.gaze = this.person(this.who,1.95)
+        this.gaze = this.person(this.who,1.59)
         this.be('meerkat')
         yield* this.wait(2.5,()=>!landed())
         this.sit({brow:-.3,pupil:1.25,ear:.8})
@@ -214,7 +220,7 @@ export class Mind {
   // Tail up. That fish was clearly for the cat.
   private *thank():Script{
     const i = this.who
-    this.gaze = this.person(i,1.3)
+    this.gaze = this.person(i,.94)
     yield* this.wait(.3)
     yield* this.go(this.seat(true),1)
     yield* this.face(this.bearing(this.people[i]),.3)
@@ -243,9 +249,9 @@ export class Mind {
     for(;;){
       this.sit({brow:-.34,pupil:1.2,ear:.6})
       // The near edge of the pan, so the wanting shows.
-      this.gaze = this.point({x:fire.x,z:fire.z+(this.rig.x<fire.x?.75:0)},.5)
+      this.gaze = this.point({x:fire.x,z:fire.z+(this.rig.x<fire.x?.75:0)},.14)
       yield* this.wait(1.4+this.rnd())
-      this.gaze = this.nearest(1.35)
+      this.gaze = this.nearest(.99)
       yield* this.wait(1.1+this.rnd())
       const plea = this.rnd()
       if(plea<.4)yield* this.meow()
@@ -261,7 +267,7 @@ export class Mind {
         yield* this.face(this.open(this.bearing(fire)))
       }
       this.sit({brow:-.38,pupil:1.25,ear:.8})
-      this.gaze = this.nearest(1.3)
+      this.gaze = this.nearest(.94)
       yield* this.wait(1.6)
       yield* this.tap()
       yield* this.wait(1.2)
@@ -282,11 +288,20 @@ export class Mind {
 
   // Round once, down, and out like a light. A splash still lifts the head.
   private *sleep():Script{
-    const bed = this.nook()
+    if(this.is==='curl'){
+      // Already in bed when the two of them come back to the fire.
+      this.be('rouse');this.gaze = this.nearest()
+      yield* this.wait(2.6)
+      this.blinkNow(1.3)
+      yield* this.wait(1.6)
+    }else{
+      let bed = this.nook()
+      this.gaze = null
+      while(!(yield* this.go(bed,.45))){this.sit();yield* this.lookAbout(3);this.gaze = null;bed = this.nook()}
+      this.rig.side = bed.x<fire.x?-1:1
+      yield* this.circle(bed,this.bedward())
+    }
     this.gaze = null
-    yield* this.go(bed,.45)
-    this.rig.side = bed.x<fire.x?-1:1
-    yield* this.circle(bed,this.bedward())
     this.rig.ease = 4.2
     this.be('loaf',{lid:.5});yield* this.wait(.7)
     this.be('curl',{lid:.55,ear:.2});yield* this.wait(1.5)
@@ -300,7 +315,7 @@ export class Mind {
       if(busy>=0){
         this.who = busy as Seat
         yield* this.wait(.25)
-        this.be('rouse',{ear:1,pupil:1});this.gaze = this.person(this.who,1.1)
+        this.be('rouse',{ear:1,pupil:1});this.gaze = this.person(this.who,.74)
         yield* this.wait(1)
         while(splashing(this.people[this.who].rod))yield
         this.blinkNow(1)
@@ -340,7 +355,7 @@ export class Mind {
     const {rig} = this,p = this.people[this.who],v = this.stride[this.who]
     const to = stepAside(rig,this.people,p,v)
     this.gaze = null
-    if(apart(p,rig)<2.5){
+    if(apart(p,rig)<3){
       // Sideways first, all four paws at once.
       const d = apart(to,rig)||1,x = (to.x-rig.x)/d,z = (to.z-rig.z)/d
       rig.ease = 13;rig.speed = 0
@@ -389,18 +404,21 @@ export class Mind {
     }
     rig.x = x;rig.z = z
   }
-  private *go(to:Spot, pace:number, hurry=false):Script{
+  // Says whether it got there. Someone standing in the only gap is a reason to stop and wait.
+  private *go(to:Spot, pace:number, hurry=false):Generator<void,boolean,void>{
     const {rig} = this
-    if(apart(rig,to)<.09)return
-    const {rise} = this
-    if(!upright.has(this.is)&&!hurry){this.be('stand');yield* this.wait(rise)}
+    if(apart(rig,to)<.09)return true
+    const {rise} = this,shut = ()=>!hurry&&barred(rig,legs,this.posts().filter(p=>apart(p,rig)<1.5))
     let legs = path(rig,to,this.crowd())
+    if(shut())return false
+    if(!upright.has(this.is)&&!hurry){this.be('stand');yield* this.wait(rise)}
     this.be('walk',hurry?{t0:.5,t1:.6,ear:-.1}:undefined)
     for(let n=1,x=rig.x,z=rig.z;legs.length;n++){
       // People move, so look again now and then. Give up on a spot that can't be reached.
       if(n%40===0){
         if(Math.hypot(rig.x-x,rig.z-z)<.04&&n>80)break
         x = rig.x;z = rig.z;legs = path(rig,to,this.crowd())
+        if(shut())break
       }
       const aim = legs[0],left = apart(rig,aim),last = legs.length===1
       if(left<(last?.07:.18)){legs.shift();continue}
@@ -411,11 +429,13 @@ export class Mind {
     }
     while(rig.speed>.05){this.drive(0,0);yield}
     rig.speed = 0
+    return !legs.length
   }
   // Standing up from a nap takes longer than getting up from a sit.
   private get rise(){return this.is==='curl'||this.is==='rouse'?.8:.3}
-  // Only people who are in the way.
+  // Only people who are in the way, and of those the ones who stand still.
   private crowd(){return this.people.filter(p=>apart(p,this.rig)>.5)}
+  private posts(){return this.crowd().filter(p=>{const v = this.stride[p===this.people[0]?0:1];return Math.hypot(v.x,v.z)<.3})}
 
   private *face(angle:number, slack=.12):Script{
     const {rig} = this
@@ -496,7 +516,7 @@ export class Mind {
     }
     const prey = {x:rig.x+Math.sin(best)*.85,z:rig.z+Math.cos(best)*.85}
     if(far<.25){this.sit();yield* this.lookAbout(4);return}
-    this.gaze = this.point(prey,.03)
+    this.gaze = this.point(prey,-.33)
     yield* this.face(best)
     this.be('hunt');yield* this.wait(1.1)
     this.shake = 1;yield* this.wait(.9);this.shake = 0
@@ -531,20 +551,21 @@ export class Mind {
 
   // ---- Where to go and what to look at ----
 
-  private nook(){
-    const cost = (n:Spot,i:number)=>apart(n,this.rig)+[0,.6,1.4,1.9][i]+screened(n,this.people)*3
+  // The best bed that it can walk to.
+  private nook(walk=true){
+    const cost = (n:Spot)=>apart(n,this.rig)+[0,.6,1.4,1.9][nooks.indexOf(n)]+screened(n,this.people)*3
       +this.people.reduce((s,p)=>s+Math.max(0,1-apart(p,n))*8,0)
-    const costs = nooks.map(cost)
-    return nooks[costs.indexOf(Math.min(...costs))]
+    const beds = nooks.map(n=>[n,cost(n)] as const).sort((a,b)=>a[1]-b[1]).map(([n])=>n)
+    return walk&&beds.find(n=>!barred(this.rig,path(this.rig,n,this.crowd()),this.posts()))||beds[0]
   }
   // The heading that points a curled up face at the camera.
   private bedward(){return YAW+.12-(poses.curl.a1+poses.curl.turn)*this.rig.side}
-  private turnIn(){
-    // The night passes behind a shot, so wake up in the nook closest to where it fell asleep.
-    const bed = nooks.toSorted((a,b)=>apart(a,this.rig)-apart(b,this.rig))[0]
+  private turnIn(habit:Habit){
+    // The night passes behind a shot. Wake up where it fell asleep, or in the next nook if someone is in the picture.
+    const bed = this.nook(false)
     this.rig.side = bed.x<fire.x?-1:1
     this.rig.snap(bed.x,bed.z,this.bedward(),this.be('curl'))
-    this.start('wake')
+    this.start(habit)
   }
   private seat(facing=false){return seatBeside(this.people[this.who],this.people[1-this.who],this.rig,facing)}
   private pickHaunt(){
@@ -552,7 +573,7 @@ export class Mind {
     const options = haunts.filter(h=>!this.visited.includes(h)&&this.people.every(p=>apart(p,h)>1.2)&&apart(h,this.rig)>.5)
     const list = options.length?options:haunts
     // Mostly somewhere the two of them can see.
-    const [spot] = list.map(h=>[h,apart(h,middle)*.5+this.rnd()*3.4] as const).sort((a,b)=>a[1]-b[1])[0]
+    const [spot] = list.map(h=>[h,apart(h,middle)*.5+screened(h,this.people)*3+this.rnd()*3.4] as const).sort((a,b)=>a[1]-b[1])[0]
     this.visited = [spot,...this.visited].slice(0,4)
     return spot
   }
@@ -563,23 +584,25 @@ export class Mind {
     const [x,,z] = this.water()()
     return this.open(this.bearing({x,z}))
   }
-  private point(p:Spot, height:number){return ():Gaze=>[p.x,height,p.z]}
-  private person(i:Seat, height=1.25){return ():Gaze=>[this.people[i].x,height,this.people[i].z]}
-  private nearest(height=1.25){return ():Gaze=>{
-    const [a,b] = this.people,p = apart(a,this.rig)<=apart(b,this.rig)?a:b
-    return [p.x,height,p.z]
+  // Heights are above the ground at that spot, because the rock rises and falls.
+  private point(p:Spot, height:number){return ():Gaze=>[p.x,bankHeight(p.x,p.z)+height,p.z]}
+  private person(i:Seat, height=.89){return ():Gaze=>this.point(this.people[i],height)()}
+  private nearest(height=.89){return ():Gaze=>{
+    const [a,b] = this.people
+    return this.point(apart(a,this.rig)<=apart(b,this.rig)?a:b,height)()
   }}
-  // The cues have no float, so guess where the line goes and let a hooked fish wander.
+  // The cues have no float. The game knows where a first aim from here points, and how far a hooked fish can swerve.
   private water(){
-    const i = this.who
+    const i = this.who,{x,z} = this.people[i]
+    const {bearing,low,high} = newCast({x,z,index:i,river:true,casts:0} as Angler)??{bearing:YAW/2,low:-1,high:1}
     return ():Gaze=>{
       const p = this.people[i],t = this.clock,wild = p.rod==='reel'?1:0
-      const a = .16+Math.sin(t*2.1)*.34*wild+Math.sin(t*3.7)*.14*wild,d = p.rod==='flight'?2.2:3.3+Math.sin(t*1.3)*.8*wild
+      const a = clamp(bearing+(Math.sin(t*2.1)*.34+Math.sin(t*3.7)*.14)*wild,low,high),d = wild?3.4+Math.sin(t*1.3)*.8:p.rod==='flight'?3:5
       return [p.x+Math.sin(a)*d,-.2,p.z+Math.cos(a)*d]
     }
   }
-  private viewer(){return ():Gaze=>[this.rig.x+Math.sin(YAW)*8,7.4,this.rig.z+Math.cos(YAW)*8]}
-  private sky(){return ():Gaze=>[this.rig.x+Math.sin(YAW+.5)*10,12.5,this.rig.z+Math.cos(YAW+.5)*10]}
+  private viewer(){return ():Gaze=>[this.rig.x+Math.sin(YAW)*8,this.rig.base+7,this.rig.z+Math.cos(YAW)*8]}
+  private sky(){return ():Gaze=>[this.rig.x+Math.sin(YAW+.5)*10,this.rig.base+12.1,this.rig.z+Math.cos(YAW+.5)*10]}
 
   // ---- Always running ----
 

@@ -12,6 +12,7 @@ export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const smooth=(k:number)=>k*k*(3-2*k)
 // The model is sculpted at house cat scale and shown a little larger, for the sofa.
 const size=1.16, wristUp=.028, toeUp=.024, gravity=6.2, shadeUp=.018
+const upward=new T.Vector3(0,1,0)
 
 // Hind left, front left, hind right, front right. The order they step in at a walk.
 const limbs=[{side:1,front:false},{side:1,front:true},{side:-1,front:false},{side:-1,front:true}]
@@ -20,7 +21,9 @@ type Paw={x:number,z:number,a:number,swing:number,rate:number}
 export class Rig {
   readonly model=buildCat()
   // Where the cat is. The mind moves these, the paws catch up.
-  x=0; z=0; heading=0; speed=0; spin=0; ground=0
+  x=0; z=0; heading=0; speed=0; spin=0
+  ground:(x:number,z:number)=>number=()=>0
+  base=0                       // the height of the land under the middle of the cat
   pose:Pose=stand
   ease=7
   side=1                       // which way it curls, wraps its tail and which paw it washes
@@ -34,6 +37,8 @@ export class Rig {
   private paws:Paw[]=limbs.map(()=>({x:0,z:0,a:0,swing:1,rate:6}))
   private stride=0; private trot=0; private clock=0; private bend=0; private air=0; private fall=0
   private lean=1; private lead=1 // `side` as the body feels it, and the paw that is up
+  private climb=0; private cant=0 // how the land rises ahead and to the left
+  private stoop=0; private short=0 // how far the chest drops, for front paws that do not quite reach
   private yaw=0; private pitch=0; private yawSpeed=0; private pitchSpeed=0; private eyeX=0; private eyeY=0
   private tail=Array.from({length:tailJoints},()=>({el:.6,az:0}))
   private skull=new T.Vector3(0,.4,.25)
@@ -53,12 +58,26 @@ export class Rig {
       Object.assign(p,{x,z,a:this.heading,swing:1})
     })
   }
+  // The lie of the land. Four samples keep one step in the rock from rocking the whole cat.
+  private settle(k:number){
+    const at=(x:number,z:number)=>{const [a,b]=this.toWorld([x,z]);return this.ground(a,b)}
+    const ahead=at(0,.17),behind=at(0,-.17),left=at(.09,0),right=at(-.09,0)
+    this.base+=((ahead+behind+left+right)/4-this.base)*k
+    this.climb+=((ahead-behind)/(.34*size)-this.climb)*k
+    this.cant+=((left-right)/(.18*size)-this.cant)*k
+  }
+  private over(x:number,z:number){return this.climb*z+this.cant*x}
+  // Lean an elevation along with the slope. Lying flat it follows the ground, upright it stays upright.
+  private slant(el:number,az:number){
+    const flat=Math.cos(el)
+    return Math.atan2(Math.sin(el)+Math.abs(flat)*(this.climb*Math.cos(az)+this.cant*Math.sin(az)),flat)
+  }
   // Arrive somewhere without walking there.
   snap(x:number,z:number,heading:number,pose:Pose){
-    Object.assign(this,{x,z,heading,pose,speed:0,spin:0,bend:0,trot:0,air:0,fall:0,yaw:pose.turn*this.side,pitch:pose.nod,yawSpeed:0,pitchSpeed:0,lean:this.side})
+    Object.assign(this,{x,z,heading,pose,speed:0,spin:0,bend:0,trot:0,air:0,fall:0,stoop:0,yaw:pose.turn*this.side,pitch:pose.nod,yawSpeed:0,pitchSpeed:0,lean:this.side})
     Object.assign(this.now,pose)
     for(const k of channels)this.speedOf[k]=0
-    this.plant()
+    this.plant();this.settle(1)
     this.tail.forEach((t,i)=>Object.assign(t,this.tailGoal(i)))
     this.bends.forEach(b=>b.set(0,0,0))
     this.trunk();this.legs()
@@ -88,12 +107,13 @@ export class Rig {
       this.air+=this.fall*dt;this.fall-=gravity*dt
       if(this.air<=0)this.air=this.fall=0
     }
-    this.walk(dt)
+    this.walk(dt);this.settle(1-Math.exp(-dt*22))
+    this.stoop=clamp(this.stoop+(this.airborne?-.02:clamp(this.short*1.5,-.02,.02)),0,.7)
 
     const dx=this.look.x-this.x,dz=this.look.z-this.z,s=Math.sin(this.heading),c=Math.cos(this.heading)
     const lx=(dx*c-dz*s)/size-this.skull.x,lz=(dx*s+dz*c)/size-this.skull.z
     const yaw=clamp(wrap(Math.atan2(lx,lz)-n.a1*this.lean),-1.32,1.32)
-    const pitch=clamp(Math.atan2((this.look.y-this.ground)/size-this.skull.y,Math.hypot(lx,lz)),-.75,1.05)
+    const pitch=clamp(Math.atan2((this.look.y-this.base)/size-this.skull.y,Math.hypot(lx,lz)),-.75,1.05)
     const goalYaw=mix(n.turn*this.lean,yaw,this.stare),goalPitch=mix(n.nod,pitch,this.stare),q=this.quick
     this.yawSpeed+=(q*q*(goalYaw-this.yaw)-1.9*q*this.yawSpeed)*dt;this.yaw+=this.yawSpeed*dt
     this.pitchSpeed+=(q*q*(goalPitch-this.pitch)-1.9*q*this.pitchSpeed)*dt;this.pitch+=this.pitchSpeed*dt
@@ -187,7 +207,7 @@ export class Rig {
     const sway=gait*.055*Math.sin(beat+.6),bob=gait*(.0045+.004*this.speed)*Math.cos(beat*2+.4)
     // Centred under the cat, and bent into the turn.
     const spine=bones.slice(0,5)
-    const el=(u:number)=>mix(n.e0,n.e1,u),az=(u:number)=>mix(n.a0,n.a1,u)*S+(sway+wig*.13)*(1-2*u)+this.bend*(u-.4)
+    const az=(u:number)=>mix(n.a0,n.a1,u)*S+(sway+wig*.13)*(1-2*u)+this.bend*(u-.4),el=(u:number)=>this.slant(mix(n.e0,n.e1,u)-this.stoop,az(u))
     a.set(0,0,0);b.set(0,0,0)
     for(let i=0;i<5;i++){
       spine[i].position.copy(a);b.add(a)
@@ -195,10 +215,11 @@ export class Rig {
       a.x+=spineStep*Math.sin(az(u))*Math.cos(el(u));a.y+=spineStep*Math.sin(el(u));a.z+=spineStep*Math.cos(az(u))*Math.cos(el(u))
     }
     b.multiplyScalar(.2)
+    const seat=n.hip+bob+this.over(n.side*S-b.x,n.reach-b.z)
     for(let i=0;i<5;i++){
       const s=spine[i],u=i/4
-      s.position.x+=n.side*S-b.x+wig*.012*(1-u);s.position.z+=n.reach-b.z;s.position.y+=n.hip+bob+Math.abs(wig)*.006*(1-u)
-      this.turn(s.quaternion,el(u),az(u),mix(n.roll0,n.roll1,u)*S+gait*.05*Math.sin(beat+u*2)+wig*.1*(1-u))
+      s.position.x+=n.side*S-b.x+wig*.012*(1-u);s.position.z+=n.reach-b.z;s.position.y+=seat+Math.abs(wig)*.006*(1-u)
+      this.turn(s.quaternion,el(u),az(u),mix(n.roll0,n.roll1,u)*S+this.cant*.7+gait*.05*Math.sin(beat+u*2)+wig*.1*(1-u))
       const air=1+this.breath*[.012,.03,.034,.024,.008][i]
       s.scale.set(air,air,1)
     }
@@ -248,32 +269,36 @@ export class Rig {
   private legs(){
     const {bones}=this.model,n=this.now,S=this.lean,[a,,c,d,e,f]=this.v,[q]=this.q
     const hips=bones[0].position,chest=bones[4].position,cs=Math.cos(this.heading),sn=Math.sin(this.heading)
+    this.short=-1
     this.paws.forEach((p,i)=>{
       const {side,front}=limbs[i],k=side>0?'L':'R',dx=(p.x-this.x)/size,dz=(p.z-this.z)/size
       const up=p.swing<1?Math.sin(Math.PI*p.swing)*(.03+.03*Math.min(1,this.speed)):0
       const px=dx*cs-dz*sn,pz=dx*sn+dz*cs,toes=wrap(p.a-this.heading)
       const roll=p.swing<1?Math.sin(TAU*p.swing)*.55:0,tuck=Math.min(this.air*.5,.06)
+      const land=(this.ground(p.x,p.z)-this.base)/size,tilt=Math.atan(this.climb)
       if(front){
         const lift=side===this.lead?this.lift:0
         a.copy(chest).add(this.along(this.chestTurn,hang.arm,side))
-        d.set(px,wristUp+n.fy+up+tuck,pz+tuck)
+        d.set(px,land+wristUp+n.fy+up+tuck,pz+tuck)
+        // A little slack keeps the elbow from locking.
+        if(!lift&&p.swing>=1)this.short=Math.max(this.short,a.distanceTo(d)-arm.upper-arm.lower+.004)
         if(lift)d.lerp(c.copy(this.skull).add(this.along(this.headTurn,
           [mix(.014,.098,this.wash),mix(-.092,.046,this.wash),mix(.138,.120,this.wash)],side)),lift)
         const x=this.fold(i,e,a,d,arm.upper,arm.lower,f.set(1,0,0).applyQuaternion(this.chestTurn),side*.18,1)
         this.segment('arm'+k,a,e,x);this.segment('fore'+k,e,d,x)
-        this.turn(q,-roll-n.flop*1.25+lift*1.15,toes+n.a1*S*(1-clamp(n.hip*5-.4,0,1)))
+        this.turn(q,tilt*(1-lift)-roll-n.flop*1.25+lift*1.15,toes+n.a1*S*(1-clamp(n.hip*5-.4,0,1)),this.cant*(1-lift))
         this.put('paw'+k,d,q)
       }else{
         a.copy(hips).add(this.along(this.hipTurn,hang.leg,side))
-        d.set(px,toeUp+n.hy+up+tuck,pz-tuck)
-        const heel=n.heel-roll*.35,back=leg.foot*Math.cos(heel),rise=leg.foot*Math.sin(heel)
+        d.set(px,land+toeUp+n.hy+up+tuck,pz-tuck)
+        const heel=this.slant(n.heel-roll*.35,toes+Math.PI),back=leg.foot*Math.cos(heel),rise=leg.foot*Math.sin(heel)
         c.set(d.x-Math.sin(toes)*back,d.y+rise,d.z-Math.cos(toes)*back)
         const x=this.fold(i,e,a,c,leg.upper,leg.lower,f.set(1,0,0).applyQuaternion(this.hipTurn),side*n.knee,-1)
         this.segment('thigh'+k,a,e,x);this.segment('shin'+k,e,c,x)
         // The toes follow the heel if the leg could not reach.
         d.set(c.x+Math.sin(toes)*back,c.y-rise,c.z+Math.cos(toes)*back)
         this.segment('heel'+k,c,d,f.set(Math.cos(toes),0,-Math.sin(toes)))
-        this.put('toe'+k,d,this.turn(q,-roll,toes))
+        this.put('toe'+k,d,this.turn(q,tilt-roll,toes,this.cant))
       }
     })
   }
@@ -281,15 +306,16 @@ export class Rig {
   show(){
     const {group,bones,shade}=this.model,n=this.now,S=this.lean,[a]=this.v,[q]=this.q
     const hips=bones[0].position,chest=bones[4].position
-    group.position.set(this.x,this.ground+this.air,this.z);group.rotation.y=this.heading;group.scale.setScalar(size)
+    group.position.set(this.x,this.base+this.air,this.z);group.rotation.y=this.heading;group.scale.setScalar(size)
     this.face()
 
     // The tail lies along the ground instead of passing through it.
     a.copy(hips).add(this.along(this.hipTurn,hang.tail))
     const root=n.a0*S
     this.tail.forEach((t,i)=>{
-      const lean=Math.asin(clamp(Math.max(.03-a.y,tailStep*Math.sin(t.el))/tailStep,-1,1))
-      const el=Math.cos(t.el)<0?Math.PI-lean:lean,az=root+t.az
+      const az=root+t.az,floor=.03+this.over(a.x-tailStep*Math.sin(az),a.z-tailStep*Math.cos(az))
+      const lean=Math.asin(clamp(Math.max(floor-a.y,tailStep*Math.sin(t.el))/tailStep,-1,1))
+      const el=Math.cos(t.el)<0?Math.PI-lean:lean
       this.put('tail'+i,a,this.turn(q,-el,az))
       a.x-=tailStep*Math.sin(az)*Math.cos(el);a.y+=tailStep*Math.sin(el);a.z-=tailStep*Math.cos(az)*Math.cos(el)
     })
@@ -297,7 +323,9 @@ export class Rig {
     // One soft pool of shade under whatever shape the cat is in.
     const xs=[hips.x,chest.x,mix(chest.x,this.skull.x,.6)],zs=[hips.z,chest.z,mix(chest.z,this.skull.z,.6)]
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),far=.115-this.air*.15
-    shade.position.set((x0+x1)/2,(shadeUp-this.air)/size,(z0+z1)/2)
+    const x=(x0+x1)/2,z=(z0+z1)/2
+    shade.position.set(x,(shadeUp-this.air)/size+this.over(x,z),z)
+    shade.quaternion.setFromUnitVectors(upward,a.set(-this.cant,1,-this.climb).normalize())
     shade.scale.set((x1-x0)/2+far,1,(z1-z0)/2+far)
   }
 
