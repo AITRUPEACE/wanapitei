@@ -16,15 +16,15 @@ Copy this brief into a session in the companion worktree.
 >
 > Use simulation seconds for motion. Pause must freeze the cat. Keep it on dry ground, away from the fire, tent footprints and walking routes. The scene controls visibility during Free fishing and cinematics. Reuse meshes. No inputs, collisions, dialogue, inventory changes, quest gates, network calls or new dependencies. No edits to cameras, other modules or generated files. Add tests for idle, either player reeling, supper, frozen time and a bounded mesh count. Run the source checks and use port 4174 for a visual check. Report files changed, tests run, and anything that still needs a TV check. Stop for review before integration.
 
-The host already creates a group in `src/scene.ts`. It never passes the cat a live World or a controller. Each camper cue contains x, z, rod phase and number of fish kept. The y coordinate of the ground is 0.36 m. Read `src/sim.ts` for landmarks. Do not add a new game loop.
+The host already creates a group in `src/scene.ts`. It never passes the cat a live World or a controller. Each camper cue contains x, z, rod phase and number of fish kept. The central clearing near the chairs is 0.36 m high. On M3, use `bankHeight(x,z)` from `src/river/layout.ts` for sloped ground. The companion interface is unchanged. Read `src/sim.ts` for landmarks. Do not add a new game loop.
 
 ## Assignment B · Opening camera
 
 > Polish the first view through the two trunks over the stone ring into the rapids. Own `src/arrival.ts` and optionally `tests/arrival.test.mjs`. Keep the existing 180-tick arrival and the fade at tick 124. Animate the supplied camera from the tick alone. Preserve the ability to skip and the handoff to the co-op camera. Keep the title tour independent. Do not edit the world, camp rendering, controls or compiled HTML. Check 16∶9 and a narrower laptop screen, skipped and watched arrival, and a first cast on both seats. Use port 4175.
 
-## M3a · Playable terrain
+## M3 · River integration
 
-Take this only when assigned. Start from the firepit composition in `src/places/river.ts`. Extract a shared bank profile for the playable ground, shoreline shader and cast masks in `src/art.ts` and `src/sim.ts`. Preserve the dock for free fishing. Test paths from both spawns to wood, tents, fire and water. Sweep casting sectors against the new granite and verify camera margins. Run the full evening walk again. Keep checkpoint work, boarding and horse riding separate.
+The playable bank, water, viewpoints and collision data live under `src/river/`. Checkpoint validation and recovery live in `src/checkpoint.ts`. The independent title tour remains under `src/places/`. From Our trip, press I then Left to see the actual campsite from above. Preserve the dock in Free fishing. After combining source changes, verify the companion at the hearth, by the water and after Continue. Run the full evening walk again. Boarding is M4.
 
 ## Development loop
 

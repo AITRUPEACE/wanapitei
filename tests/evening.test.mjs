@@ -15,7 +15,7 @@ function evening(){
  return w
 }
 function position(w,seat,x,z){
- assert.ok(valid(x,z),'valid test location')
+ assert.ok(valid(x,z,true),'valid test location')
  Object.assign(w.ps[seat],{x,z,px:x,pz:z,vx:0,vz:0})
 }
 function both(w,x,z){
@@ -137,7 +137,7 @@ test('New consent is required after simultaneous input, decline, or pausing',()=
 test('A sleep invite leaves the other rod live. Keeping the fish cannot accept it',()=>{
  const w=prepared()
  position(w,0,.28,-2.86)
- position(w,1,2.36,4.13)
+ position(w,1,-.4,-.25)
  step(w,1,{},tap)
  step(w,1)
  step(w,1,{},tap)
@@ -189,7 +189,7 @@ test('Walk from spawn to both tent rolls, bundles, supper and dawn while a real 
    if(d<.045)break
    const speed=Math.min(1,d*4)/d
    step(w,1,{},{x:(dx*CY-dz*SY)*speed,z:(dx*SY+dz*CY)*speed})
-   assert.ok(valid(cris.x,cris.z))
+   assert.ok(valid(cris.x,cris.z,true))
   }
   step(w,12)
   assert.ok(Math.hypot(x-cris.x,z-cris.z)<.12,'Cris can reach '+[x,z]+' from '+[cris.x,cris.z])

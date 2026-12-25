@@ -31,7 +31,7 @@ h1,h2{font:700 5.18em/1.08 Title,Georgia,serif;letter-spacing:-.058em;text-shado
 #actions button,.help-actions button{background:#113732;border:1px solid #cce3d067;border-radius:.78em;padding:.72em 1.23em;box-shadow:0 3px 0 #041e1d7a;font-size:1.05em}
 #actions #start,.help-actions #close{background:#ffcc71;border-color:#ffe9ab;color:#183933;box-shadow:0 4px 0 #ab6a36;padding-left:1.43em}
 #start span,#free span,#guide span,#places span{font:800 .77em Game,sans-serif;display:inline-flex;padding:.075em .44em;border-radius:.37em;border:1.5px solid #1d3c3466}
-#free span,#guide span,#places span{color:var(--mint);border-color:#8cd9c473}#swap{position:absolute;margin-top:1.42em;font-size:.88em;color:#e3efe2;text-decoration:underline;text-underline-offset:.22em}
+#free span,#guide span,#places span{color:var(--mint);border-color:#8cd9c473}#swap,#restart{margin:1.42em 1.6em 0 0;font-size:.88em;color:#e3efe2;text-decoration:underline;text-underline-offset:.22em}
 #tools,#location{position:absolute;top:4.2vh}
 #tools{right:3.45vw;display:flex;gap:.52em}
 #tools button{position:relative;width:2.47em;height:2.47em;background:var(--bg);box-shadow:0 2px 3px #0c342e44;border:1px solid #fff5;border-radius:50%}
@@ -139,3 +139,15 @@ kbd{font:800 .86em Game,sans-serif;line-height:1.18;color:#183933;background:var
 #story[data-shot=dawn] kbd{background:#143732;color:var(--gold)}
 @media(max-aspect-ratio:13/10){#notice:not(:empty){font-size:.85em;max-width:39vw}}
 @media(orientation:portrait){#caption{max-width:91vw;bottom:21vh}#notice:not(:empty){max-width:86vw}}
+
+#sights{position:absolute;bottom:5vh;left:5vw;right:5vw;display:flex;justify-content:space-between;align-items:center}
+#sights>div,#closeView{display:flex;align-items:center;background:var(--bg);border-radius:2em;border:1px solid #fff4;box-shadow:0 .16em .4em #102d296e}
+#sight{font:700 1.2em Title,Georgia,serif;color:#ffebbb;text-align:center;min-width:10em}
+#sights>div button{font-size:1.82em;width:1.73em;height:1.73em}
+#closeView{padding:.75em 1.28em}
+
+#confirmTrip{max-width:26em;font-size:1.21em}
+#confirmTrip p{line-height:1.55}
+#confirmTrip #confirmNo{color:#153732;background:var(--gold)}
+#saveLine{display:block;color:#dfebd0;margin-top:.64em}
+#saveNote:not(:empty){position:absolute;top:12.1vh;left:50%;transform:translateX(-50%);font-size:.81em;background:var(--bg);color:var(--mint);padding:.48em 1em;border-radius:1.1em}

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {CY,SY,SP,CP,clamp,frameFor,mix,shotTicks,World} from './sim.ts'
 import {makeCamp,loadProps,extent,focus} from './art.ts'
+import {riverView} from './river/views.ts'
 import {campGear} from './campArt.ts'
 import {eveningView} from './eveningView.ts'
 import {riverCut} from './arrival.ts'
@@ -22,6 +23,7 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
  scene.add(hemi,sun)
  await loadProps()
  const environment=makeCamp(scene,world),gear=campGear(scene,world)
+ const river=riverView(scene,world)
  const shots=eveningView(scene,world,sun,hemi)
  const actors=new T.Group()
  const catRoot=new T.Group()
@@ -43,20 +45,23 @@ export async function makeView(canvas:HTMLCanvasElement,world:World){
   p.copy(point).project(camera)
   return {x:(p.x+1)*width*.5,y:(1-p.y)*height*.5}
  }
- const draw=(dt:number,t:number,alpha:number,title:boolean,snap=false)=>{
-  environment(t)
+ const draw=(dt:number,t:number,alpha:number,title:boolean,snap=false,photo=-1)=>{
+  const trip=title||!!world.camp
+  environment(t,trip,photo===0||world.shot==='arrival'&&world.shotTick<riverCut)
   drawCat()
   const changed=gear(t)
-  const interlude=shots.frame(aspect)
+  const shot=shots.frame(aspect)
+  const vista=photo>=0||!!shot&&world.shot==='arrival'
+  const interlude=river(t,trip,vista,photo,aspect)??shot
   if(changed||previousShot!==(interlude?.scene??null))r.shadowMap.needsUpdate=true
   previousShot=interlude?.scene??null
-  actors.visible=world.shot!=='sleep'
+  actors.visible=world.shot!=='sleep'&&(!vista||photo===1||photo===2||photo===4)
   for(let i=0;i<2;i++)characters[i].update(world.ps[i],t,alpha)
   const box=frameFor(world.ps,aspect)
   const front=title&&aspect>1.15
   const arrival=world.shot==='arrival'?clamp((shotTicks.arrival-world.shotTick)/(shotTicks.arrival-riverCut),0,1):0
-  const campOffset=world.camp&&!world.ps.some(p=>p.f)?.88:0
-  const uh=front?-2.95:box.u,vh=front?-1.50:box.v-arrival*.54-campOffset,hh=front?10.48:box.view+arrival*2.7
+  const campOffset=world.camp&&!world.ps.some(p=>p.f)?.51:0
+  const uh=front?-2.95:box.u,vh=front?-1.50:box.v-arrival*.54-campOffset,hh=front?11.43:box.view+arrival*2.7+(trip?.79:0)
   if(h===0||snap){u=uh;v=vh;h=hh}
   const ease=(period:number)=>1-Math.pow(2,-dt/period)
   u=mix(u,uh,ease(.116));v=mix(v,vh,ease(.117));h=mix(h,hh,ease(hh>h?.107:.31))

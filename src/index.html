@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wanapitei v0.3.0 • Mish ’n’ Cris Adventures</title>
+<title>Wanapitei v0.4.0 • Mish ’n’ Cris Adventures</title>
 <style>STYLE_INJECT</style></head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -18,9 +18,9 @@
  <button id="journal" hidden aria-controls="list" aria-expanded="false"><svg><use href="#pines"/></svg><span id="chapter">Evening</span><kbd id="listKey">L</kbd></button>
  <section id="list" hidden aria-label="Camp list">
   <small>WANAPITEI RIVER</small><h2>Camp for two</h2>
-  <div id="tasks"></div><p id="hint"></p>
+  <div id="tasks"></div><p id="hint"></p><small id="saveLine"></small>
  </section>
- <div id="notice"></div>
+ <div id="notice"></div><div id="saveNote" role="status"></div>
  <div id="tags"></div>
  <div id="cards"></div>
 </div>
@@ -38,11 +38,17 @@
   <div id="tip">Press A on each controller. Mish joins first.</div>
   <div id="actions"><button id="start">Our trip</button><button id="free">Free fishing</button></div>
   <div id="other"><button id="guide">Controls</button><button id="places">Our places</button></div>
+  <button id="restart" hidden>New trip</button>
   <button id="swap">Swap controllers · Y</button>
+ </div>
+ <div id="confirmTrip" hidden>
+  <h2>Start a new trip?</h2>
+  <p>This clears your progress at the river on this device.</p>
+  <div class="help-actions"><button id="confirmNo">Back</button><button id="confirmYes">Start over</button></div>
  </div>
  <div id="help" hidden>
   <h2>At the river</h2>
-  <p>Take a rod to the water while your partner sets up camp.</p>
+  <p>Try the river views during Our trip with I or View. Use ← and → to look around.</p>
   <table><thead><tr><th>Action</th><th>Xbox</th><th>Mish</th><th>Cris</th></tr></thead>
   <tbody><tr><td>Walk / aim / rod</td><td>Left stick</td><td>Arrows</td><td>WASD</td></tr>
   <tr><td>Work / cast / reel</td><td>A</td><td>X</td><td>F</td></tr>
@@ -72,7 +78,12 @@
   <button id="leave">Back</button>
  </div>
 </div>
+<div id="sights" hidden>
+ <div><button id="previousView" aria-label="Previous view">‹</button><span id="sight"></span><button id="nextView" aria-label="Next view">›</button></div>
+ <button id="closeView">Back · I</button>
+</div>
 <div id="tools" hidden>
+ <button id="look" hidden aria-label="Look around camp" title="Look around camp (I / View)"><svg viewBox="0 0 28 24"><path d="M2 7h6l2-3h8l2 3h6v14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="14" r="4.7" stroke="currentColor" fill="none" stroke-width="2"/></svg></button>
  <button id="sound" title="Toggle river ambience (M)" aria-label="Toggle river ambience" class="muted"><svg><use href="#volume"/></svg></button>
  <button id="fullscreen" title="Full screen (V)" aria-label="Toggle full screen"><svg><use href="#full"/></svg></button>
  <button id="pauseGame" title="Pause (Escape)" aria-label="Pause"><svg><use href="#pause"/></svg></button>

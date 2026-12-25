@@ -121,10 +121,29 @@ def drive():
                     '[w.camp.wood,w.camp.tents]') == [[True,True],[True,False]]
         assert step('walk(-4.68,-.68);walk(.28,-.68);walk(.28,-2.86);work(48)',
                     '[w.camp.tents,w.ps[0].f.phase]') == [[True,True],'bite']
+        # These are views of the playable world. A bite should still be waiting after all five.
+        before_look=step('pad(1);pad(0,8)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]')
+        assert page.locator('#sight').text_content() == 'At the firepit'
+        # Our simulation advances without a real animation frame. Wait for each scenic
+        # render to reach the compositor so a later reload never races queued GPU work.
+        def presented_view():
+            frame = page.screenshot(type='jpeg', quality=74)
+            assert len(frame) > 15000, "Empty river view"
+            return frame
+        views = [presented_view()]
+        for label in ['The granite point','Across the rapids','Into the lake','Camp from above','At the firepit']:
+            assert step('pad(0);pad(1);draw();pad(1,15)', 'document.querySelector("#sight").textContent') == label
+            if label != 'At the firepit':
+                views.append(presented_view())
+        assert len(set(views)) == 5
+        assert step('pad(1)', '[wan.ticks,w.ps[0].f.age,w.ps[1].x,w.ps[1].z]') == before_look
+        assert step('pad(0,1)', 'document.querySelector("#sights").hidden && w.ps[0].f.phase==="bite"')
+        step('pad(0)')
         assert step('walk(-.92,-1.76);pad(0,0);work(60)', 'w.camp.fireLit')
         assert step('advance(2000);pad(0)', 'w.ps[0].f.phase') == 'land'
         assert step('pad(0,0);advance(1);pad(0);advance(1);work(1)',
                     '[w.camp.supper,w.cooked,w.stock]') == [True,1,0]
+        assert page.evaluate('JSON.parse(localStorage.getItem("wanapitei.camp.v1")).spawn')=='hearth'
         assert step('walk(.28,-2.86);work(1)','w.invited')
         assert 'wants to sleep' in page.locator('#notice').text_content()
         assert not step('pad(0,1)', 'w.invited')
@@ -136,6 +155,28 @@ def drive():
         assert step('pad(1);pad(0,0)', 'w.ps[0].f.phase') == 'aim'
         assert not errors and not remote, (errors,remote)
         print('Trip passed. Two virtual pads from spawn through a catch, supper, two invitations, dawn and a fresh rod.')
+        # Reload the actual saved game from the same offline URL.
+        def reload_game():
+            page.reload(wait_until='domcontentloaded')
+            page.wait_for_function("!!window.paint", polling=50)
+            step("draw();window.w=wan.world")
+        assert step('pad(0)', 'JSON.parse(localStorage.getItem("wanapitei.camp.v1")).spawn')=='bank'
+        reload_game()
+        assert page.locator('#start').text_content().startswith('Continue')
+        page.keyboard.press('Enter')
+        assert step('','[w.camp.phase,w.shot,w.stock,w.ps[0].caught,w.ps[0].f]')==['morning','dawn',0,1,None]
+        page.keyboard.press('Space')
+        step('')
+        page.keyboard.press('Escape')
+        page.keyboard.press('n')
+        assert page.locator('#confirmTrip').is_visible()
+        page.keyboard.press('Escape')
+        assert step('','wan.mode==="pause"&&w.camp.phase==="morning"')
+        page.keyboard.press('n')
+        page.keyboard.press('Enter')
+        assert step('', '[w.shot,w.ps[0].caught,w.camp.wood,localStorage.getItem("wanapitei.camp.v1")]')==['arrival',0,[False,False],None]
+        assert not errors and not remote,(errors,remote)
+        print('River views, reload at dawn, restart cancellation and confirmed reset passed.')
         page.close()
 
         # Check the final offline file separately with real keyboard events.
@@ -159,6 +200,12 @@ def drive():
         page.keyboard.press('Enter')
         page.wait_for_selector('#story',state='visible')
         page.keyboard.press('Space')
+        page.wait_for_selector('#hud',state='visible')
+        page.keyboard.press('i')
+        page.wait_for_selector('#sights',state='visible')
+        page.keyboard.press('ArrowLeft')
+        page.wait_for_function("document.querySelector('#sight').textContent==='Camp from above'")
+        page.keyboard.press('i')
         page.wait_for_selector('#hud',state='visible')
         page.keyboard.press('x')
         page.wait_for_function("document.querySelector('#act0').textContent.includes('Hold')&&document.querySelector('#meter0').hidden===false")
